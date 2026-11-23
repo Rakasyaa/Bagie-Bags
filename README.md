@@ -1,3 +1,5 @@
+* [ ] 
+
 # Bagiee Bags — Prototype Storefront
 
 <p align="center">
@@ -10,7 +12,7 @@
 
 <p align="center">
   <a href="https://rakasyaa.github.io/Bagie-Bags/">Live Demo</a>
-  &nbsp;•&nbsp;
+   • 
   <a href="https://github.com/rakasyaa/Bagie-Bags">Repository</a>
 </p>
 
@@ -49,9 +51,9 @@ Pendekatan visual ini digunakan pada navigasi, hero section, product cards, butt
 
 ## 🛍️ Product Preview
 
-|                               What's in Our Charm                               |                                   Lipiee                                    |                                     Wiggie                                     |                                     Bloomie                                     |
-| :-----------------------------------------------------------------------------: | :-------------------------------------------------------------------------: | :----------------------------------------------------------------------------: | :-----------------------------------------------------------------------------: |
-| <img src="./assets/products/produk%20(1).jpeg" alt="Everyday Tote" width="160"> | <img src="./assets/products/produk%20(2).jpeg" alt="Mini Loop" width="160"> | <img src="./assets/products/produk%20(3).jpeg" alt="Campus Carry" width="160"> | <img src="./assets/products/produk%20(4).jpeg" alt="Pumpkin Pouch" width="160"> |
+| What's in Our Charm | Lipiee | Wiggie | Bloomie |
+| :-----------------: | :----: | :----: | :-----: |
+|                    |        |        |        |
 
 Seluruh foto produk yang digunakan dalam prototype tersimpan secara lokal di folder [`assets/products`](./assets/products).
 
@@ -59,8 +61,8 @@ Seluruh foto produk yang digunakan dalam prototype tersimpan secara lokal di fol
 
 ## 📄 Pages
 
-| Page               | File                                           | Description                                                                                        |
-| ------------------ | ---------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Page                     | File                                            | Description                                                                                        |
+| ------------------------ | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | **Home**           | [`index.html`](./index.html)                   | Hero section, featured collection, product filtering, brand introduction, dan informasi pendukung. |
 | **Products**       | [`products.html`](./products.html)             | Katalog seluruh produk yang tersedia dalam prototype.                                              |
 | **Product Detail** | [`product-detail.html`](./product-detail.html) | Informasi detail produk berdasarkan item yang dipilih dari katalog.                                |
@@ -79,11 +81,11 @@ Seluruh foto produk yang digunakan dalam prototype tersimpan secara lokal di fol
 - Product catalog dengan delapan produk.
 - Product detail page yang dinamis.
 - Product filtering berdasarkan koleksi:
+
   - All
   - New Arrivals
   - Best Sellers
   - Halloween Edit
-
 - Product image preview menggunakan aset lokal.
 - Navigasi antar halaman yang konsisten.
 

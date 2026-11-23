@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+/*
+ * Bagiee Bags design tokens — dipetakan dari prototype lama (legacy/assets/css/style.css)
+ *  --ink     Dark Brown   (#2b2020)
+ *  --cream   Warm Cream   (#fcfaf4)
+ *  --ivory   Ivory        (#fffdf9)
+ *  --brand   Logo Red     (#cb0a12)
+ *  --blush   Soft Pink    (#f6c7c9)
+ *  --rose    Light Red    (#e8a6a8)
+ */
+@theme {
+  --color-ink: #2b2020;
+  --color-ink-soft: #5b4a4a;
+  --color-cream: #fcfaf4;
+  --color-ivory: #fffdf9;
+  --color-brand: #cb0a12;
+  --color-brand-dark: #a10810;
+  --color-blush: #f6c7c9;
+  --color-blush-soft: #fbe4e5;
+  --color-rose: #e8a6a8;
+  --color-wine: #6e1d23;
+
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, monospace;
+  --font-serif: Georgia, "Times New Roman", serif;
+
+  --animate-fade-up: fade-up 0.35s ease-out both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    scrollbar-color: #cfcfcf #ffffff;
+  }
+
+  body {
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Aksen serif khas Bagiee pada heading: <h1>Make your <em>Bag</em></h1> */
+  h1 em,
+  h2 em,
+  h3 em {
+    font-family: var(--font-serif);
+    font-weight: 400;
+  }
+
+  ::selection {
+    background: var(--color-blush);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 3px;
+  }
+}
+
+/* Label kecil mono seperti "TRY SOMETHING NEW" */
+@utility eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Heading display dengan tracking rapat */
+@utility display {
+  font-weight: 700;
+  line-height: 0.93;
+  letter-spacing: -0.07em;
+}
+

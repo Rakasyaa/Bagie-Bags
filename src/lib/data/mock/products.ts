@@ -1,0 +1,265 @@
+import type { ColorSlotConfig, Product, ProductImage } from "@/types";
+
+const img = (id: string, file: string, alt: string, sortOrder = 0): ProductImage => ({
+  id,
+  url: `/assets/${file}`,
+  alt,
+  sortOrder,
+});
+
+const BAGIEE_YARN = "set-bagiee-yarn";
+const CRAFTY_CRAP = "set-crafty-crap";
+
+const slots = (
+  setId: string,
+  labels: [string, string, string],
+  hints: [string?, string?, string?] = [],
+): ColorSlotConfig[] =>
+  (["A", "B", "C"] as const).map((key, i) => ({
+    key,
+    label: labels[i],
+    hint: hints[i],
+    optionSetId: setId,
+    required: true,
+  }));
+
+/**
+ * Mock produk — pengganti sementara tabel `products` di Supabase.
+ * Harga Lipiee, Wiggie, Bloomie, dan Photo Frame sesuai materi promosi/pre-order.
+ * Produk dengan `needsReview: true` memakai harga sementara & belum punya foto.
+ */
+export const mockProducts: Product[] = [
+  {
+    id: "prd-lipiee",
+    slug: "lipiee",
+    name: "Lipiee",
+    tagline: "Rumah mungil untuk lip product favoritmu.",
+    description:
+      "Pouch macrame handmade yang pas untuk lip balm atau lip tint. Tinggal kaitkan di tas, dan lip product favoritmu selalu siap kapan pun dibutuhkan.",
+    details: [
+      "100% handmade macrame dari benang katun",
+      "Muat lip balm / lip tint ukuran standar",
+      "Dilengkapi sturdy clasp & cute star charm",
+      "Harga belum termasuk photo frame",
+    ],
+    price: 20000,
+    compareAtPrice: 22000,
+    stock: 12,
+    allowPreorder: true,
+    status: "active",
+    categoryId: "cat-bag-charm",
+    collections: ["best-seller"],
+    collaboration: null,
+    isFeatured: true,
+    images: [img("img-lipiee-1", "products/produk (2).jpeg", "Bag charm Lipiee dengan pouch macrame", 1)],
+    customization: {
+      colorSlots: slots(BAGIEE_YARN, ["Badan pouch", "Tali silang", "Tali gantungan"]),
+      photoFrame: "optional",
+    },
+    createdAt: "2026-09-12T08:00:00.000Z",
+    needsReview: false,
+  },
+  {
+    id: "prd-wiggie",
+    slug: "wiggie",
+    name: "Wiggie",
+    tagline: "Rumbai warna-warni yang ikut bergoyang.",
+    description:
+      "Charm rumbai macrame dengan simpul-simpul lucu. Ringan, playful, dan jadi cara paling gampang menambah warna di tasmu.",
+    details: [
+      "100% handmade macrame dari benang katun",
+      "Tiga rumbai dengan warna pilihanmu",
+      "Dilengkapi sturdy clasp & cute star charm",
+      "Harga belum termasuk photo frame",
+    ],
+    price: 10000,
+    compareAtPrice: 12000,
+    stock: 20,
+    allowPreorder: true,
+    status: "active",
+    categoryId: "cat-bag-charm",
+    collections: ["new-arrival"],
+    collaboration: null,
+    isFeatured: true,
+    images: [img("img-wiggie-1", "products/produk (3).jpeg", "Bag charm Wiggie dengan rumbai macrame", 1)],
+    customization: {
+      colorSlots: slots(BAGIEE_YARN, ["Rumbai 1", "Rumbai 2", "Rumbai 3"]),
+      photoFrame: "optional",
+    },
+    createdAt: "2026-10-20T08:00:00.000Z",
+    needsReview: false,
+  },
+  {
+    id: "prd-bloomie",
+    slug: "bloomie",
+    name: "Bloomie",
+    tagline: "Bunga kecil yang selalu mekar di tasmu.",
+    description:
+      "Charm bunga macrame dengan rumbai panjang. Pilih warna kelopak, putik, dan badan bunga untuk membuat Bloomie versimu sendiri.",
+    details: [
+      "100% handmade macrame dari benang katun",
+      "Dua bunga dengan rumbai panjang",
+      "Dilengkapi sturdy clasp & cute star charm",
+      "Harga belum termasuk photo frame",
+    ],
+    price: 15000,
+    compareAtPrice: 17000,
+    stock: 4,
+    allowPreorder: true,
+    status: "active",
+    categoryId: "cat-bag-charm",
+    collections: ["best-seller"],
+    collaboration: null,
+    isFeatured: true,
+    images: [
+      img("img-bloomie-1", "products/produk (4).jpeg", "Bag charm Bloomie", 1),
+      img("img-bloomie-2", "images/bloomie.png", "Bloomie dengan photo frame dan star charm", 2),
+      img("img-bloomie-3", "products/produk (5).jpeg", "Panduan warna Bloomie: kelopak, putik, dan badan", 3),
+      img("img-bloomie-4", "products/produk (6).jpeg", "Bloomie dalam kemasan Bagiee", 4),
+    ],
+    customization: {
+      colorSlots: slots(
+        BAGIEE_YARN,
+        ["Kelopak bunga", "Putik bunga", "Badan & rumbai"],
+        ["Contoh: Baby Pink", "Contoh: Baby Yellow", "Contoh: Taro"],
+      ),
+      photoFrame: "optional",
+    },
+    createdAt: "2026-08-01T08:00:00.000Z",
+    needsReview: false,
+  },
+  {
+    id: "prd-pawpie",
+    slug: "pawpie",
+    name: "Pawpie",
+    tagline: "Si tapak mungil yang menggemaskan.",
+    description:
+      "Charm macrame berbentuk tapak kaki yang lucu. Pilih tiga warna benang untuk menyesuaikan dengan tas dan mood kamu.",
+    details: [
+      "100% handmade macrame dari benang katun",
+      "Dibuat berdasarkan pesanan (pre-order)",
+      "Harga belum termasuk photo frame",
+    ],
+    price: 15000,
+    compareAtPrice: null,
+    stock: 0,
+    allowPreorder: true,
+    status: "active",
+    categoryId: "cat-bag-charm",
+    collections: ["new-arrival"],
+    collaboration: null,
+    isFeatured: false,
+    images: [],
+    customization: {
+      colorSlots: slots(BAGIEE_YARN, ["Warna A", "Warna B", "Warna C"]),
+      photoFrame: "optional",
+    },
+    createdAt: "2026-11-10T08:00:00.000Z",
+    needsReview: true,
+  },
+  {
+    id: "prd-tangled",
+    slug: "tangled",
+    name: "Tangled",
+    tagline: "Bagiee × Crafty Crap — simpul yang saling berpilin.",
+    description:
+      "Charm kolaborasi dengan Crafty Crap. Simpul berpilin dengan pilihan warna khusus dari katalog Crafty Crap.",
+    details: ["Koleksi kolaborasi Bagiee × Crafty Crap", "Warna mengikuti katalog Crafty Crap"],
+    price: 25000,
+    compareAtPrice: null,
+    stock: 6,
+    allowPreorder: false,
+    status: "active",
+    categoryId: "cat-collab",
+    collections: ["new-arrival"],
+    collaboration: "Crafty Crap",
+    isFeatured: false,
+    images: [],
+    customization: {
+      colorSlots: slots(CRAFTY_CRAP, ["Warna A", "Warna B", "Warna C"]),
+      photoFrame: "none",
+    },
+    createdAt: "2026-11-15T08:00:00.000Z",
+    needsReview: true,
+  },
+  {
+    id: "prd-loopy",
+    slug: "loopy",
+    name: "Loopy",
+    tagline: "Bagiee × Crafty Crap — lingkaran ceria.",
+    description:
+      "Charm kolaborasi dengan Crafty Crap berbentuk lilitan loop. Warna dipilih dari katalog Crafty Crap.",
+    details: ["Koleksi kolaborasi Bagiee × Crafty Crap", "Warna mengikuti katalog Crafty Crap"],
+    price: 25000,
+    compareAtPrice: null,
+    stock: 6,
+    allowPreorder: false,
+    status: "active",
+    categoryId: "cat-collab",
+    collections: ["new-arrival"],
+    collaboration: "Crafty Crap",
+    isFeatured: false,
+    images: [],
+    customization: {
+      colorSlots: slots(CRAFTY_CRAP, ["Warna A", "Warna B", "Warna C"]),
+      photoFrame: "none",
+    },
+    createdAt: "2026-11-15T08:00:00.000Z",
+    needsReview: true,
+  },
+  {
+    id: "prd-checkmate",
+    slug: "checkmate",
+    name: "Checkmate",
+    tagline: "Bagiee × Crafty Crap — motif kotak yang klasik.",
+    description:
+      "Charm kolaborasi dengan Crafty Crap bermotif kotak-kotak. Warna dipilih dari katalog Crafty Crap.",
+    details: ["Koleksi kolaborasi Bagiee × Crafty Crap", "Warna mengikuti katalog Crafty Crap"],
+    price: 25000,
+    compareAtPrice: null,
+    stock: 0,
+    allowPreorder: false,
+    status: "active",
+    categoryId: "cat-collab",
+    collections: [],
+    collaboration: "Crafty Crap",
+    isFeatured: false,
+    images: [],
+    customization: {
+      colorSlots: slots(CRAFTY_CRAP, ["Warna A", "Warna B", "Warna C"]),
+      photoFrame: "none",
+    },
+    createdAt: "2026-11-15T08:00:00.000Z",
+    needsReview: true,
+  },
+  {
+    id: "prd-photo-frame",
+    slug: "photo-frame",
+    name: "Photo Frame",
+    tagline: "Bawa foto favoritmu ke mana saja.",
+    description:
+      "Gantungan akrilik bening berukuran 3,1 × 4,7 cm yang diisi foto pilihanmu. Bisa dibeli terpisah, atau ditambahkan ke bag charm dengan harga lebih hemat.",
+    details: [
+      "Akrilik bening ukuran 3,1 × 4,7 cm",
+      "Foto dicetak dari file yang kamu unggah",
+      "Tambahkan ke bag charm hanya +Rp3.000",
+    ],
+    price: 5000,
+    compareAtPrice: null,
+    stock: 30,
+    allowPreorder: true,
+    status: "active",
+    categoryId: "cat-addon",
+    collections: [],
+    collaboration: null,
+    isFeatured: false,
+    images: [
+      img("img-frame-1", "products/produk (8).jpeg", "Photo frame akrilik Bagiee", 1),
+      img("img-frame-2", "products/produk (1).jpeg", "Anatomi charm Bagiee dengan custom photo frame", 2),
+    ],
+    customization: { colorSlots: [], photoFrame: "required" },
+    createdAt: "2026-08-01T08:00:00.000Z",
+    needsReview: false,
+  },
+];
+
