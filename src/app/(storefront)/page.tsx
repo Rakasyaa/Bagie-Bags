@@ -15,7 +15,7 @@ export default async function HomePage() {
       <Hero />
       <Intro />
       <ProductPreview items={preview} />
-      {/* {promotion ? <PromoBanner promotion={promotion} /> : null} */}
+      {promotion ? <PromoBanner promotion={promotion} /> : null}
     </>
   );
 }
