@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CartAndOrdersView } from "@/components/cart/CartAndOrdersView";
 import { PageHero } from "@/components/ui/PageHero";
+import { isSupabaseAdminConfigured } from "@/lib/supabase/config";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Keranjang & Pesanan",
@@ -29,9 +32,8 @@ export default function CartPage() {
           </div>
         }
       >
-        <CartAndOrdersView />
+        <CartAndOrdersView liveMode={isSupabaseAdminConfigured()} />
       </Suspense>
     </>
   );
 }
-

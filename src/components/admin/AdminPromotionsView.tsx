@@ -1,7 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import type { CollectionTag, PromoCode, Promotion } from "@/types";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import type { CollectionTag, Product, PromoCode, Promotion } from "@/types";
+import {
+  deletePromoCodeAction,
+  saveProductAction,
+  savePromoCodeAction,
+  savePromotionBannerAction,
+} from "@/app/admin/(panel)/actions";
 import { Button } from "@/components/ui/Button";
 import { Badge, Eyebrow } from "@/components/ui/Typography";
 import { collectionLabel } from "@/lib/catalog";
@@ -12,9 +19,24 @@ import { useDemoState } from "@/lib/store/use-demo-state";
 
 const TAGS: CollectionTag[] = ["best-seller", "new-arrival", "seasonal"];
 
-export function AdminPromotionsView() {
-  const { promotions, promoCodes, products, hydrated } = useDemoState();
-  const banner = promotions[0];
+export function AdminPromotionsView({
+  initialBanner = null,
+  initialPromoCodes = [],
+  initialProducts = [],
+  liveMode = false,
+}: {
+  initialBanner?: Promotion | null;
+  initialPromoCodes?: PromoCode[];
+  initialProducts?: Product[];
+  liveMode?: boolean;
+}) {
+  const router = useRouter();
+  const demo = useDemoState();
+  const ready = liveMode || demo.hydrated;
+  const banner = liveMode ? initialBanner : demo.promotions[0];
+  const promoCodes = liveMode ? initialPromoCodes : demo.promoCodes;
+  const products = liveMode ? initialProducts : demo.products;
+  const [pending, startTransition] = useTransition();
 
   const [bannerDraft, setBannerDraft] = useState<Promotion | null>(null);
   const [bannerSaved, setBannerSaved] = useState(false);
@@ -34,9 +56,18 @@ export function AdminPromotionsView() {
   function saveBanner(e: React.FormEvent) {
     e.preventDefault();
     if (!activeBanner) return;
-    demoActions.updatePromotion(activeBanner);
-    setBannerSaved(true);
-    setTimeout(() => setBannerSaved(false), 2500);
+    if (!liveMode) {
+      demoActions.updatePromotion(activeBanner);
+      setBannerSaved(true);
+      setTimeout(() => setBannerSaved(false), 2500);
+      return;
+    }
+    startTransition(async () => {
+      await savePromotionBannerAction(activeBanner);
+      setBannerSaved(true);
+      setTimeout(() => setBannerSaved(false), 2500);
+      router.refresh();
+    });
   }
 
   function addPromoCode(e: React.FormEvent) {
@@ -61,19 +92,35 @@ export function AdminPromotionsView() {
       isActive: true,
       validUntil: newCode.validUntil,
     };
-    demoActions.upsertPromoCode(item);
-    setNewCode({ ...newCode, code: "", title: "" });
+    if (!liveMode) {
+      demoActions.upsertPromoCode(item);
+      setNewCode({ ...newCode, code: "", title: "" });
+      return;
+    }
+    startTransition(async () => {
+      await savePromoCodeAction(item, true);
+      setNewCode({ ...newCode, code: "", title: "" });
+      router.refresh();
+    });
   }
 
   function toggleProductCollection(productId: string, tag: CollectionTag) {
     const product = products.find((p) => p.id === productId);
     if (!product) return;
     const has = product.collections.includes(tag);
-    demoActions.upsertProduct({
+    const updated: Product = {
       ...product,
       collections: has
         ? product.collections.filter((t) => t !== tag)
         : [...product.collections, tag],
+    };
+    if (!liveMode) {
+      demoActions.upsertProduct(updated);
+      return;
+    }
+    startTransition(async () => {
+      await saveProductAction(updated, false);
+      router.refresh();
     });
   }
 
@@ -86,7 +133,7 @@ export function AdminPromotionsView() {
         </h1>
       </header>
 
-      {!hydrated ? (
+      {!ready ? (
         <p className="font-mono text-xs text-ink-soft">Memuat promosi...</p>
       ) : (
         <>
@@ -259,16 +306,35 @@ export function AdminPromotionsView() {
                   <div className="flex flex-col items-end gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        demoActions.upsertPromoCode({ ...p, isActive: !p.isActive })
-                      }
+                      disabled={pending}
+                      onClick={() => {
+                        const updated = { ...p, isActive: !p.isActive };
+                        if (!liveMode) {
+                          demoActions.upsertPromoCode(updated);
+                          return;
+                        }
+                        startTransition(async () => {
+                          await savePromoCodeAction(updated, false);
+                          router.refresh();
+                        });
+                      }}
                       className="text-[11px] font-bold underline underline-offset-4"
                     >
                       {p.isActive ? "Nonaktifkan" : "Aktifkan"}
                     </button>
                     <button
                       type="button"
-                      onClick={() => demoActions.deletePromoCode(p.id)}
+                      disabled={pending}
+                      onClick={() => {
+                        if (!liveMode) {
+                          demoActions.deletePromoCode(p.id);
+                          return;
+                        }
+                        startTransition(async () => {
+                          await deletePromoCodeAction(p.id);
+                          router.refresh();
+                        });
+                      }}
                       className="text-[11px] text-brand hover:underline"
                     >
                       Hapus

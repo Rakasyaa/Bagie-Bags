@@ -122,6 +122,7 @@ export function CheckoutView() {
           colors: item.customization.colors.map((c) => ({ slot: c.slot, optionId: c.optionId })),
           photoFrame: item.customization.photoFrame.selected,
           photoFileName: item.customization.photoFrame.photo?.fileName ?? null,
+          photoDataUrl: item.customization.photoFrame.photo?.previewDataUrl ?? null,
         })),
       });
 
@@ -141,7 +142,9 @@ export function CheckoutView() {
         })),
       };
 
-      demoActions.recordOrder(enrichedOrder);
+      if (!result.order.persisted) {
+        demoActions.recordOrder(enrichedOrder);
+      }
       cartActions.clear();
       setPlacedOrder(enrichedOrder);
     });
@@ -191,8 +194,17 @@ export function CheckoutView() {
           </div>
 
           <div className="mt-5 rounded-2xl bg-blush-soft px-4 py-3 text-[11px] leading-relaxed text-wine">
-            <strong>Status Penyimpanan:</strong> Supabase belum dikonfigurasi, sehingga pesanan ini
-            hanya tercatat sementara di sesi preview lokal (bukan transaksi produksi permanen).
+            {placedOrder.persisted ? (
+              <>
+                <strong>Status Penyimpanan:</strong> Pesanan ini sudah tersimpan permanen di
+                database Supabase dan langsung muncul di Admin Dashboard!
+              </>
+            ) : (
+              <>
+                <strong>Status Penyimpanan:</strong> Supabase belum dikonfigurasi, sehingga pesanan
+                ini hanya tercatat sementara di sesi preview lokal.
+              </>
+            )}
           </div>
 
           <div className="mt-8 flex flex-wrap gap-3">

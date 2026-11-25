@@ -8,9 +8,14 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
+export function isSupabaseAdminConfigured(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY,
+  );
+}
+
 export const SUPABASE_BUCKETS = {
   productImages: "product-images",
   colorReferences: "color-references",
   customerUploads: "customer-uploads",
 } as const;
-

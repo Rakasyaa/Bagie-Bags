@@ -11,6 +11,7 @@ import { formatDateTime, formatRupiah } from "@/lib/format";
 import { preparePhoto } from "@/lib/images/prepare-photo";
 import { orderStatusLabel, paymentMethodLabel, paymentStatusLabel } from "@/lib/orders/labels";
 import { demoActions } from "@/lib/store/demo-store";
+import { uploadPaymentProofAction } from "@/app/(storefront)/cart/actions";
 
 const TIMELINE_STEPS: OrderStatus[] = [
   "pending_payment",
@@ -56,6 +57,22 @@ export function OrderDetailModal({
     setUploading(false);
     if (!res.ok) {
       setUploadMsg(res.error);
+      return;
+    }
+    if (order.persisted) {
+      const up = await uploadPaymentProofAction(
+        order.id,
+        order.code,
+        res.photo.fileName,
+        res.photo.previewDataUrl,
+      );
+      if (!up.ok) {
+        setUploadMsg(up.error);
+        return;
+      }
+      setUploadMsg(
+        "Bukti pembayaran berhasil diunggah ke Supabase Storage! Status pembayaran kini Menunggu Verifikasi Admin.",
+      );
       return;
     }
     demoActions.attachPaymentProof(order.id, res.photo.fileName, res.photo.previewDataUrl);

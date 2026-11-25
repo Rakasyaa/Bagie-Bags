@@ -266,6 +266,7 @@ export interface PlaceOrderItemInput {
   colors: Array<{ slot: SlotKey; optionId: string }>;
   photoFrame: boolean;
   photoFileName: string | null;
+  photoDataUrl?: string | null;
 }
 
 export interface PlaceOrderInput {

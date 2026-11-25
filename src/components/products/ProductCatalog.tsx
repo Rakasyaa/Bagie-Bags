@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Category, CollectionTag, Product } from "@/types";
 import { ProductCard } from "./ProductCard";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { canPurchase, collectionLabel, getAvailability } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
@@ -22,15 +22,17 @@ const COLLECTION_FILTERS: Array<{ value: "all" | CollectionTag; label: string }>
 export function ProductCatalog({
   initialProducts,
   categories,
+  liveMode = false,
 }: {
   initialProducts: Product[];
   categories: Category[];
+  liveMode?: boolean;
 }) {
   const { products: demoProducts, hydrated } = useDemoState();
   const products = useMemo(() => {
-    const source = hydrated ? demoProducts : initialProducts;
+    const source = liveMode ? initialProducts : hydrated ? demoProducts : initialProducts;
     return source.filter((p) => p.status === "active");
-  }, [demoProducts, hydrated, initialProducts]);
+  }, [demoProducts, hydrated, initialProducts, liveMode]);
 
   const [categoryId, setCategoryId] = useState<string>("all");
   const [collection, setCollection] = useState<"all" | CollectionTag>("all");
@@ -189,17 +191,29 @@ export function ProductCatalog({
 
       {/* Product Grid */}
       {filtered.length === 0 ? (
-        <EmptyState
-          title="Charm belum ketemu."
-          description="Coba ganti kata kunci pencarian atau reset filter untuk melihat seluruh koleksi Bagiee Bags."
-          action={
-            hasActiveFilter ? (
-              <Button variant="outline" onClick={resetFilters}>
-                Reset Filter
-              </Button>
-            ) : undefined
-          }
-        />
+        products.length === 0 ? (
+          <EmptyState
+            title="Belum ada produk di katalog."
+            description="Database Supabase sudah terhubung dan masih kosong. Tambahkan produk pertamamu beserta fotonya melalui Admin Dashboard."
+            action={
+              <ButtonLink href="/admin/products" arrow="→">
+                Buka Admin Products
+              </ButtonLink>
+            }
+          />
+        ) : (
+          <EmptyState
+            title="Charm belum ketemu."
+            description="Coba ganti kata kunci pencarian atau reset filter untuk melihat seluruh koleksi Bagiee Bags."
+            action={
+              hasActiveFilter ? (
+                <Button variant="outline" onClick={resetFilters}>
+                  Reset Filter
+                </Button>
+              ) : undefined
+            }
+          />
+        )
       ) : (
         <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-9 sm:gap-x-6 lg:grid-cols-4">
           {filtered.map((product) => (
@@ -214,4 +228,3 @@ export function ProductCatalog({
     </section>
   );
 }
-

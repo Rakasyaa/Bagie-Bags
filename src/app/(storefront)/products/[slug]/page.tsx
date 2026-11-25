@@ -6,14 +6,11 @@ import {
   getCategories,
   getColorOptionsForProduct,
   getProductBySlug,
-  getProducts,
   getStoreSettings,
 } from "@/lib/services/catalog";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 
-export async function generateStaticParams() {
-  const products = await getProducts();
-  return products.map((p) => ({ slug: p.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -55,8 +52,8 @@ export default async function ProductDetailPage({
         category={category}
         initialColorOptions={colorOptions}
         initialSettings={settings}
+        liveMode={isSupabaseConfigured()}
       />
     </Suspense>
   );
 }
-

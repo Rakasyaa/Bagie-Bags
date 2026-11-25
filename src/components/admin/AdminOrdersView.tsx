@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useTransition } from "react";
 import type { OrderRecord, OrderStatus, PaymentStatus } from "@/types";
+import { updateOrderStatusAction } from "@/app/admin/(panel)/actions";
 import { Button } from "@/components/ui/Button";
 import { Badge, Eyebrow } from "@/components/ui/Typography";
 import { cn } from "@/lib/cn";
@@ -29,11 +31,32 @@ const ALL_PAYMENT_STATUSES: PaymentStatus[] = [
   "refunded",
 ];
 
-export function AdminOrdersView() {
-  const { orders, hydrated } = useDemoState();
+export function AdminOrdersView({
+  initialOrders = [],
+  liveMode = false,
+}: {
+  initialOrders?: OrderRecord[];
+  liveMode?: boolean;
+}) {
+  const router = useRouter();
+  const demo = useDemoState();
+  const ready = liveMode || demo.hydrated;
+  const orders = liveMode ? initialOrders : demo.orders;
   const [statusFilter, setStatusFilter] = useState<"all" | OrderStatus>("all");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function handleStatusChange(orderId: string, status: OrderStatus, paymentStatus?: PaymentStatus) {
+    if (!liveMode) {
+      demoActions.updateOrderStatus(orderId, status, paymentStatus);
+      return;
+    }
+    startTransition(async () => {
+      await updateOrderStatusAction(orderId, status, paymentStatus);
+      router.refresh();
+    });
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -108,7 +131,7 @@ export function AdminOrdersView() {
         </div>
       </div>
 
-      {!hydrated ? (
+      {!ready ? (
         <p className="font-mono text-xs text-ink-soft">Memuat pesanan...</p>
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-rose bg-ivory p-10 text-center text-xs text-ink-soft">
@@ -165,8 +188,9 @@ export function AdminOrdersView() {
                     <select
                       aria-label={`Payment status ${order.code}`}
                       value={order.paymentStatus}
+                      disabled={pending}
                       onChange={(e) =>
-                        demoActions.updateOrderStatus(
+                        handleStatusChange(
                           order.id,
                           order.status,
                           e.target.value as PaymentStatus,
@@ -185,8 +209,9 @@ export function AdminOrdersView() {
                     <select
                       aria-label={`Order status ${order.code}`}
                       value={order.status}
+                      disabled={pending}
                       onChange={(e) =>
-                        demoActions.updateOrderStatus(order.id, e.target.value as OrderStatus)
+                        handleStatusChange(order.id, e.target.value as OrderStatus)
                       }
                       className="rounded-lg border border-ink/40 bg-cream px-2 py-1 text-[11px] font-semibold focus:border-ink focus:outline-none"
                     >

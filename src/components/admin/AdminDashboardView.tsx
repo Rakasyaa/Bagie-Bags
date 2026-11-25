@@ -1,13 +1,28 @@
 "use client";
 
 import Link from "next/link";
+import type { CustomerProfile, OrderRecord, Product } from "@/types";
 import { Badge, Eyebrow } from "@/components/ui/Typography";
 import { formatDateTime, formatRupiah } from "@/lib/format";
 import { orderStatusLabel, paymentStatusLabel } from "@/lib/orders/labels";
 import { useDemoState } from "@/lib/store/use-demo-state";
 
-export function AdminDashboardView() {
-  const { products, customers, orders, hydrated } = useDemoState();
+export function AdminDashboardView({
+  initialProducts = [],
+  initialCustomers = [],
+  initialOrders = [],
+  liveMode = false,
+}: {
+  initialProducts?: Product[];
+  initialCustomers?: CustomerProfile[];
+  initialOrders?: OrderRecord[];
+  liveMode?: boolean;
+}) {
+  const demo = useDemoState();
+  const ready = liveMode || demo.hydrated;
+  const products = liveMode ? initialProducts : demo.products;
+  const customers = liveMode ? initialCustomers : demo.customers;
+  const orders = liveMode ? initialOrders : demo.orders;
 
   const totalProducts = products.length;
   const totalCustomers = customers.length;
@@ -54,7 +69,7 @@ export function AdminDashboardView() {
         </div>
       </header>
 
-      {!hydrated ? (
+      {!ready ? (
         <div className="py-12 font-mono text-xs text-ink-soft">Memuat ringkasan...</div>
       ) : (
         <>
@@ -68,13 +83,7 @@ export function AdminDashboardView() {
                     : "rounded-[1.5rem] border border-rose bg-ivory p-5"
                 }
               >
-                <p
-                  className={
-                    m.accent
-                      ? "eyebrow mb-2 text-blush"
-                      : "eyebrow mb-2 text-ink-soft"
-                  }
-                >
+                <p className={m.accent ? "eyebrow mb-2 text-blush" : "eyebrow mb-2 text-ink-soft"}>
                   {m.label}
                 </p>
                 <p className="font-mono text-3xl font-bold tracking-tight">{m.value}</p>
@@ -93,7 +102,6 @@ export function AdminDashboardView() {
             ))}
           </section>
 
-          {/* Recent Orders */}
           <section className="rounded-[1.75rem] border border-rose bg-ivory p-6">
             <div className="mb-5 flex items-center justify-between gap-3">
               <div>
@@ -108,58 +116,63 @@ export function AdminDashboardView() {
               </Link>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-rose/80 font-mono text-[10px] uppercase text-ink-soft">
-                    <th className="py-3 pr-4">Order ID</th>
-                    <th className="py-3 pr-4">Pelanggan</th>
-                    <th className="py-3 pr-4">Produk</th>
-                    <th className="py-3 pr-4">Total</th>
-                    <th className="py-3 pr-4">Pembayaran</th>
-                    <th className="py-3">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-rose/40">
-                  {orders.slice(0, 6).map((order) => (
-                    <tr key={order.id} className="hover:bg-cream/80">
-                      <td className="py-3.5 pr-4 font-mono font-bold">
-                        {order.code}
-                        <p className="font-sans text-[10px] font-normal text-ink-soft">
-                          {formatDateTime(order.createdAt)}
-                        </p>
-                      </td>
-                      <td className="py-3.5 pr-4">
-                        <p className="font-semibold">{order.shipping.recipientName}</p>
-                        <p className="text-[11px] text-ink-soft">
-                          {order.isGuest ? "Guest" : "Customer"} · {order.shipping.whatsapp}
-                        </p>
-                      </td>
-                      <td className="py-3.5 pr-4">
-                        {order.items.map((it) => `${it.name} (${it.quantity}×)`).join(", ")}
-                      </td>
-                      <td className="py-3.5 pr-4 font-mono font-bold">
-                        {formatRupiah(order.total)}
-                      </td>
-                      <td className="py-3.5 pr-4">
-                        <Badge tone={order.paymentStatus === "paid" ? "blush" : "muted"}>
-                          {paymentStatusLabel[order.paymentStatus]}
-                        </Badge>
-                      </td>
-                      <td className="py-3.5">
-                        <Badge tone={order.status === "cancelled" ? "brand" : "ink"}>
-                          {orderStatusLabel[order.status]}
-                        </Badge>
-                      </td>
+            {orders.length === 0 ? (
+              <p className="py-8 text-center text-xs text-ink-soft">
+                Belum ada pesanan masuk di database.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-rose/80 font-mono text-[10px] uppercase text-ink-soft">
+                      <th className="py-3 pr-4">Order ID</th>
+                      <th className="py-3 pr-4">Pelanggan</th>
+                      <th className="py-3 pr-4">Produk</th>
+                      <th className="py-3 pr-4">Total</th>
+                      <th className="py-3 pr-4">Pembayaran</th>
+                      <th className="py-3">Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-rose/40">
+                    {orders.slice(0, 6).map((order) => (
+                      <tr key={order.id} className="hover:bg-cream/80">
+                        <td className="py-3.5 pr-4 font-mono font-bold">
+                          {order.code}
+                          <p className="font-sans text-[10px] font-normal text-ink-soft">
+                            {formatDateTime(order.createdAt)}
+                          </p>
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <p className="font-semibold">{order.shipping.recipientName}</p>
+                          <p className="text-[11px] text-ink-soft">
+                            {order.isGuest ? "Guest" : "Customer"} · {order.shipping.whatsapp}
+                          </p>
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          {order.items.map((it) => `${it.name} (${it.quantity}×)`).join(", ")}
+                        </td>
+                        <td className="py-3.5 pr-4 font-mono font-bold">
+                          {formatRupiah(order.total)}
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <Badge tone={order.paymentStatus === "paid" ? "blush" : "muted"}>
+                            {paymentStatusLabel[order.paymentStatus]}
+                          </Badge>
+                        </td>
+                        <td className="py-3.5">
+                          <Badge tone={order.status === "cancelled" ? "brand" : "ink"}>
+                            {orderStatusLabel[order.status]}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         </>
       )}
     </div>
   );
 }
-

@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { getAdminSession } from "@/lib/auth/admin-session";
+import { isSupabaseAdminConfigured } from "@/lib/supabase/config";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: {
@@ -17,7 +20,11 @@ async function AdminGuard({ children }: { children: ReactNode }) {
   if (!session) {
     redirect("/admin/login");
   }
-  return <AdminShell adminEmail={session.email}>{children}</AdminShell>;
+  return (
+    <AdminShell adminEmail={session.email} liveMode={isSupabaseAdminConfigured()}>
+      {children}
+    </AdminShell>
+  );
 }
 
 export default function AdminPanelLayout({ children }: { children: ReactNode }) {
@@ -33,4 +40,3 @@ export default function AdminPanelLayout({ children }: { children: ReactNode }) 
     </Suspense>
   );
 }
-

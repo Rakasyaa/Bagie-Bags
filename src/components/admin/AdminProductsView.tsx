@@ -1,8 +1,23 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useRef, useState } from "react";
-import type { Category, CollectionTag, Product, ProductImage, ProductStatus } from "@/types";
+import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState, useTransition } from "react";
+import type {
+  Category,
+  CollectionTag,
+  CustomizationOptionSet,
+  PhotoFrameMode,
+  Product,
+  ProductImage,
+  ProductStatus,
+} from "@/types";
+import {
+  deleteProductAction,
+  saveProductAction,
+  toggleProductStatusAction,
+  uploadAdminImageAction,
+} from "@/app/admin/(panel)/actions";
 import { Button } from "@/components/ui/Button";
 import { ProductImage as ProductThumb } from "@/components/ui/ProductImage";
 import { Badge, Eyebrow } from "@/components/ui/Typography";
@@ -23,7 +38,7 @@ function slugify(value: string): string {
     .replace(/(^-|-$)/g, "");
 }
 
-function createEmptyProduct(defaultCategoryId: string): Product {
+function createEmptyProduct(defaultCategoryId: string, defaultOptionSetId: string): Product {
   return {
     id: `prd-${Date.now().toString(36)}`,
     slug: "",
@@ -43,9 +58,9 @@ function createEmptyProduct(defaultCategoryId: string): Product {
     images: [],
     customization: {
       colorSlots: [
-        { key: "A", label: "Warna A", optionSetId: "set-bagiee-yarn", required: true },
-        { key: "B", label: "Warna B", optionSetId: "set-bagiee-yarn", required: true },
-        { key: "C", label: "Warna C", optionSetId: "set-bagiee-yarn", required: true },
+        { key: "A", label: "Warna A", optionSetId: defaultOptionSetId, required: true },
+        { key: "B", label: "Warna B", optionSetId: defaultOptionSetId, required: true },
+        { key: "C", label: "Warna C", optionSetId: defaultOptionSetId, required: true },
       ],
       photoFrame: "optional",
     },
@@ -54,17 +69,34 @@ function createEmptyProduct(defaultCategoryId: string): Product {
   };
 }
 
-export function AdminProductsView({ categories }: { categories: Category[] }) {
-  const { products, hydrated } = useDemoState();
+export function AdminProductsView({
+  initialProducts = [],
+  categories,
+  optionSets = [],
+  liveMode = false,
+}: {
+  initialProducts?: Product[];
+  categories: Category[];
+  optionSets?: CustomizationOptionSet[];
+  liveMode?: boolean;
+}) {
+  const router = useRouter();
+  const demo = useDemoState();
+  const ready = liveMode || demo.hydrated;
+  const products = liveMode ? initialProducts : demo.products;
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | ProductStatus>("all");
   const [editing, setEditing] = useState<Product | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [pageNotice, setPageNotice] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [saving, startSave] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const defaultOptionSet = optionSets[0]?.id ?? "bagiee-yarn";
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -77,14 +109,24 @@ export function AdminProductsView({ categories }: { categories: Category[] }) {
 
   function openNew() {
     setFormError(null);
+    setPageNotice(null);
     setIsNew(true);
-    setEditing(createEmptyProduct(categories[0]?.id ?? "cat-bag-charm"));
+    setEditing(createEmptyProduct(categories[0]?.id ?? "", defaultOptionSet));
   }
 
   function openEdit(product: Product) {
     setFormError(null);
+    setPageNotice(null);
     setIsNew(false);
-    setEditing({ ...product, images: [...product.images], collections: [...product.collections] });
+    setEditing({
+      ...product,
+      images: [...product.images],
+      collections: [...product.collections],
+      customization: {
+        ...product.customization,
+        colorSlots: [...product.customization.colorSlots],
+      },
+    });
   }
 
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -92,22 +134,43 @@ export function AdminProductsView({ categories }: { categories: Category[] }) {
     if (!file || !editing) return;
     setUploading(true);
     setFormError(null);
-    const res = await preparePhoto(file, {
-      maxBytes: 5 * 1024 * 1024,
-      acceptedTypes: ["image/jpeg", "image/png", "image/webp"],
-    });
-    setUploading(false);
-    if (!res.ok) {
-      setFormError(res.error);
-      return;
+
+    if (liveMode) {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("bucket", "product");
+      const res = await uploadAdminImageAction(fd);
+      setUploading(false);
+      if (!res.ok || !res.data) {
+        setFormError(!res.ok ? res.error : "Gagal mengunggah gambar.");
+        return;
+      }
+      const newImg: ProductImage = {
+        id: `img-${Date.now().toString(36)}`,
+        url: res.data.url,
+        alt: editing.name || file.name,
+        sortOrder: editing.images.length + 1,
+      };
+      setEditing({ ...editing, images: [...editing.images, newImg] });
+    } else {
+      const res = await preparePhoto(file, {
+        maxBytes: 5 * 1024 * 1024,
+        acceptedTypes: ["image/jpeg", "image/png", "image/webp"],
+      });
+      setUploading(false);
+      if (!res.ok) {
+        setFormError(res.error);
+        return;
+      }
+      const newImg: ProductImage = {
+        id: `img-${Date.now().toString(36)}`,
+        url: res.photo.previewDataUrl,
+        alt: editing.name || res.photo.fileName,
+        sortOrder: editing.images.length + 1,
+      };
+      setEditing({ ...editing, images: [...editing.images, newImg] });
     }
-    const newImg: ProductImage = {
-      id: `img-${Date.now().toString(36)}`,
-      url: res.photo.previewDataUrl,
-      alt: editing.name || res.photo.fileName,
-      sortOrder: editing.images.length + 1,
-    };
-    setEditing({ ...editing, images: [...editing.images, newImg] });
+
     if (fileRef.current) fileRef.current.value = "";
   }
 
@@ -130,20 +193,56 @@ export function AdminProductsView({ categories }: { categories: Category[] }) {
       setFormError("Slug sudah digunakan produk lain.");
       return;
     }
-    if (!Number.isFinite(editing.price) || editing.price < 0) {
-      setFormError("Harga produk harus berupa angka valid.");
-      return;
-    }
 
-    demoActions.upsertProduct({
+    const payload: Product = {
       ...editing,
       name: cleanName,
       slug: cleanSlug,
       tagline: editing.tagline.trim(),
       description: editing.description.trim(),
       needsReview: false,
+    };
+
+    if (!liveMode) {
+      demoActions.upsertProduct(payload);
+      setEditing(null);
+      return;
+    }
+
+    startSave(async () => {
+      const res = await saveProductAction(payload, isNew);
+      if (!res.ok) {
+        setFormError(res.error);
+        return;
+      }
+      setEditing(null);
+      setPageNotice(`Produk "${cleanName}" berhasil disimpan ke Supabase!`);
+      router.refresh();
     });
-    setEditing(null);
+  }
+
+  function handleToggleStatus(p: Product) {
+    const next: ProductStatus = p.status === "active" ? "archived" : "active";
+    if (!liveMode) {
+      demoActions.upsertProduct({ ...p, status: next });
+      return;
+    }
+    startSave(async () => {
+      await toggleProductStatusAction(p.id, next, p.slug);
+      router.refresh();
+    });
+  }
+
+  function handleDelete(p: Product) {
+    if (!window.confirm(`Hapus produk "${p.name}" secara permanen?`)) return;
+    if (!liveMode) {
+      demoActions.deleteProduct(p.id);
+      return;
+    }
+    startSave(async () => {
+      await deleteProductAction(p.id, p.slug);
+      router.refresh();
+    });
   }
 
   return (
@@ -160,7 +259,12 @@ export function AdminProductsView({ categories }: { categories: Category[] }) {
         </Button>
       </header>
 
-      {/* Filter bar */}
+      {pageNotice ? (
+        <p role="status" className="rounded-2xl border border-ink/20 bg-blush-soft px-4 py-3 text-xs font-medium">
+          ✦ {pageNotice}
+        </p>
+      ) : null}
+
       <div className="flex flex-col gap-3 rounded-2xl border border-rose bg-ivory p-4 sm:flex-row sm:items-center sm:justify-between">
         <input
           type="search"
@@ -188,9 +292,16 @@ export function AdminProductsView({ categories }: { categories: Category[] }) {
         </div>
       </div>
 
-      {/* Product Table */}
-      {!hydrated ? (
+      {!ready ? (
         <p className="py-12 font-mono text-xs text-ink-soft">Memuat katalog admin...</p>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-[1.5rem] border border-rose bg-ivory p-12 text-center">
+          <p className="text-base font-bold">Belum ada produk.</p>
+          <p className="mt-1 text-xs text-ink-soft">
+            Klik tombol <strong>Tambah Produk +</strong> di atas untuk mengunggah produk pertamamu ke
+            Supabase.
+          </p>
+        </div>
       ) : (
         <div className="overflow-x-auto rounded-[1.5rem] border border-rose bg-ivory">
           <table className="w-full min-w-[760px] border-collapse text-left text-xs">
@@ -229,7 +340,14 @@ export function AdminProductsView({ categories }: { categories: Category[] }) {
                               </span>
                             ) : null}
                           </p>
-                          <p className="font-mono text-[10px] text-ink-soft">/{p.slug}</p>
+                          <a
+                            href={`/products/${p.slug}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-mono text-[10px] text-ink-soft hover:text-brand hover:underline"
+                          >
+                            /products/{p.slug} ↗
+                          </a>
                         </div>
                       </div>
                     </td>
@@ -267,23 +385,16 @@ export function AdminProductsView({ categories }: { categories: Category[] }) {
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            demoActions.upsertProduct({
-                              ...p,
-                              status: p.status === "active" ? "archived" : "active",
-                            });
-                          }}
+                          disabled={saving}
+                          onClick={() => handleToggleStatus(p)}
                           className="text-ink-soft hover:text-ink"
                         >
                           {p.status === "active" ? "Nonaktifkan" : "Aktifkan"}
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            if (window.confirm(`Hapus produk "${p.name}"?`)) {
-                              demoActions.deleteProduct(p.id);
-                            }
-                          }}
+                          disabled={saving}
+                          onClick={() => handleDelete(p)}
                           className="text-brand hover:underline"
                         >
                           Hapus
@@ -298,7 +409,6 @@ export function AdminProductsView({ categories }: { categories: Category[] }) {
         </div>
       )}
 
-      {/* Add / Edit Modal */}
       {editing ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-xs"
@@ -431,6 +541,60 @@ export function AdminProductsView({ categories }: { categories: Category[] }) {
               </div>
 
               <div>
+                <label className="mb-1 block text-xs font-bold">Katalog Warna (Slot A/B/C)</label>
+                <select
+                  value={editing.customization.colorSlots[0]?.optionSetId ?? "none"}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setEditing({
+                      ...editing,
+                      customization: {
+                        ...editing.customization,
+                        colorSlots:
+                          val === "none"
+                            ? []
+                            : (["A", "B", "C"] as const).map((key) => ({
+                                key,
+                                label: `Warna ${key}`,
+                                optionSetId: val,
+                                required: true,
+                              })),
+                      },
+                    });
+                  }}
+                  className="w-full rounded-xl border border-rose bg-ivory px-3.5 py-2.5 text-xs focus:border-ink focus:outline-none"
+                >
+                  <option value="none">Tanpa pilihan warna</option>
+                  {optionSets.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold">Mode Photo Frame</label>
+                <select
+                  value={editing.customization.photoFrame}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      customization: {
+                        ...editing.customization,
+                        photoFrame: e.target.value as PhotoFrameMode,
+                      },
+                    })
+                  }
+                  className="w-full rounded-xl border border-rose bg-ivory px-3.5 py-2.5 text-xs focus:border-ink focus:outline-none"
+                >
+                  <option value="none">Tidak tersedia</option>
+                  <option value="optional">Opsional (+Add-on)</option>
+                  <option value="required">Wajib upload foto (Standalone)</option>
+                </select>
+              </div>
+
+              <div>
                 <label className="mb-1 block text-xs font-bold">Status Produk</label>
                 <select
                   value={editing.status}
@@ -466,7 +630,6 @@ export function AdminProductsView({ categories }: { categories: Category[] }) {
                 </label>
               </div>
 
-              {/* Collections */}
               <div className="sm:col-span-2">
                 <p className="mb-1.5 text-xs font-bold">Collection Tags</p>
                 <div className="flex flex-wrap gap-2">
@@ -498,12 +661,13 @@ export function AdminProductsView({ categories }: { categories: Category[] }) {
                 </div>
               </div>
 
-              {/* Image Upload UI */}
               <div className="sm:col-span-2">
                 <div className="mb-2 flex items-center justify-between">
                   <label className="text-xs font-bold">Product Images</label>
                   <span className="font-mono text-[10px] text-ink-soft">
-                    Preview lokal · Upload permanen via Supabase Storage (Phase 5)
+                    {liveMode
+                      ? "Upload langsung ke Supabase Storage (product-images)"
+                      : "Preview lokal"}
                   </span>
                 </div>
 
@@ -550,7 +714,7 @@ export function AdminProductsView({ categories }: { categories: Category[] }) {
                     className="flex size-20 flex-col items-center justify-center rounded-xl border border-dashed border-rose bg-ivory text-center text-[10px] font-bold text-ink-soft transition hover:border-ink hover:text-ink"
                   >
                     <span className="text-lg">+</span>
-                    <span>{uploading ? "..." : "Upload"}</span>
+                    <span>{uploading ? "Uploading..." : "Upload"}</span>
                   </button>
                 </div>
               </div>
@@ -566,7 +730,9 @@ export function AdminProductsView({ categories }: { categories: Category[] }) {
               <Button type="button" variant="ghost" onClick={() => setEditing(null)}>
                 Batal
               </Button>
-              <Button type="submit">Simpan Produk</Button>
+              <Button type="submit" disabled={saving || uploading}>
+                {saving ? "Menyimpan..." : "Simpan Produk"}
+              </Button>
             </div>
           </form>
         </div>
@@ -574,4 +740,3 @@ export function AdminProductsView({ categories }: { categories: Category[] }) {
     </div>
   );
 }
-

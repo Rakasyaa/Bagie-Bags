@@ -37,24 +37,26 @@ export function ProductConfigurator({
   category,
   initialColorOptions,
   initialSettings,
+  liveMode = false,
 }: {
   initialProduct: Product;
   category?: Category;
   initialColorOptions: ColorOption[];
   initialSettings: StoreSettings;
+  liveMode?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const demo = useDemoState();
 
-  // Baca data terbaru dari demo store jika sudah hydrate (agar perubahan di Admin langsung terasa)
+  // Jika liveMode (Supabase), pakai langsung data server. Jika mode mock, baca demo store.
   const product = useMemo(() => {
-    if (!demo.hydrated) return initialProduct;
+    if (liveMode || !demo.hydrated) return initialProduct;
     return demo.products.find((p) => p.id === initialProduct.id) ?? initialProduct;
-  }, [demo.hydrated, demo.products, initialProduct]);
+  }, [demo.hydrated, demo.products, initialProduct, liveMode]);
 
-  const colorOptions = demo.hydrated ? demo.colorOptions : initialColorOptions;
-  const settings = demo.hydrated ? demo.settings : initialSettings;
+  const colorOptions = !liveMode && demo.hydrated ? demo.colorOptions : initialColorOptions;
+  const settings = !liveMode && demo.hydrated ? demo.settings : initialSettings;
 
   // Support prefill warna dari fitur "Beli Lagi / Reuse Custom Config" (?a=...&b=...&c=...)
   const initialColors = useMemo(() => {

@@ -1,15 +1,33 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import type { CustomerProfile } from "@/types";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useTransition } from "react";
+import type { CustomerProfile, OrderRecord } from "@/types";
+import {
+  deleteCustomerByAdminAction,
+  updateCustomerByAdminAction,
+} from "@/app/admin/(panel)/actions";
 import { Button } from "@/components/ui/Button";
 import { Badge, Eyebrow } from "@/components/ui/Typography";
 import { formatDateTime, formatRupiah } from "@/lib/format";
 import { demoActions } from "@/lib/store/demo-store";
 import { useDemoState } from "@/lib/store/use-demo-state";
 
-export function AdminUsersView() {
-  const { customers, orders, hydrated } = useDemoState();
+export function AdminUsersView({
+  initialCustomers = [],
+  initialOrders = [],
+  liveMode = false,
+}: {
+  initialCustomers?: CustomerProfile[];
+  initialOrders?: OrderRecord[];
+  liveMode?: boolean;
+}) {
+  const router = useRouter();
+  const demo = useDemoState();
+  const ready = liveMode || demo.hydrated;
+  const customers = liveMode ? initialCustomers : demo.customers;
+  const orders = liveMode ? initialOrders : demo.orders;
+  const [pending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [modalMode, setModalMode] = useState<"add" | "edit" | null>(null);
@@ -63,6 +81,10 @@ export function AdminUsersView() {
     }
 
     if (modalMode === "add") {
+      if (liveMode) {
+        setError("Di mode Supabase Auth, akun pelanggan dibuat melalui form Register agar autentikasi aman.");
+        return;
+      }
       const res = demoActions.addCustomerByAdmin({
         fullName: form.fullName,
         username: form.username,
@@ -73,19 +95,37 @@ export function AdminUsersView() {
         setError(res.error);
         return;
       }
+      setModalMode(null);
     } else if (modalMode === "edit") {
-      const res = demoActions.updateProfile(form.id, {
-        fullName: form.fullName.trim(),
-        username: form.username.trim().toLowerCase(),
-        email: form.email.trim().toLowerCase(),
-        whatsapp: form.whatsapp.trim(),
-      });
-      if (!res.ok) {
-        setError(res.error);
+      if (!liveMode) {
+        const res = demoActions.updateProfile(form.id, {
+          fullName: form.fullName.trim(),
+          username: form.username.trim().toLowerCase(),
+          email: form.email.trim().toLowerCase(),
+          whatsapp: form.whatsapp.trim(),
+        });
+        if (!res.ok) {
+          setError(res.error);
+          return;
+        }
+        setModalMode(null);
         return;
       }
+      startTransition(async () => {
+        const res = await updateCustomerByAdminAction(form.id, {
+          fullName: form.fullName,
+          username: form.username,
+          email: form.email,
+          whatsapp: form.whatsapp,
+        });
+        if (!res.ok) {
+          setError(res.error);
+          return;
+        }
+        setModalMode(null);
+        router.refresh();
+      });
     }
-    setModalMode(null);
   }
 
   return (
@@ -116,8 +156,12 @@ export function AdminUsersView() {
         />
       </div>
 
-      {!hydrated ? (
+      {!ready ? (
         <p className="font-mono text-xs text-ink-soft">Memuat daftar pelanggan...</p>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-2xl border border-rose bg-ivory p-10 text-center text-xs text-ink-soft">
+          Belum ada pelanggan terdaftar di database.
+        </div>
       ) : (
         <div className="overflow-x-auto rounded-[1.5rem] border border-rose bg-ivory">
           <table className="w-full min-w-[740px] border-collapse text-left text-xs">
@@ -176,20 +220,38 @@ export function AdminUsersView() {
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
-                            demoActions.updateProfile(user.id, { isActive: !user.isActive })
-                          }
+                          disabled={pending}
+                          onClick={() => {
+                            if (!liveMode) {
+                              demoActions.updateProfile(user.id, { isActive: !user.isActive });
+                              return;
+                            }
+                            startTransition(async () => {
+                              await updateCustomerByAdminAction(user.id, {
+                                isActive: !user.isActive,
+                              });
+                              router.refresh();
+                            });
+                          }}
                           className="text-ink-soft hover:text-brand"
                         >
                           {user.isActive ? "Nonaktifkan" : "Aktifkan"}
                         </button>
                         <button
                           type="button"
+                          disabled={pending}
                           onClick={() => {
-                            if (window.confirm(`Hapus akun "${user.fullName}"?`)) {
+                            if (!window.confirm(`Hapus akun "${user.fullName}"?`)) return;
+                            if (!liveMode) {
                               demoActions.deleteCustomer(user.id);
                               if (selectedId === user.id) setSelectedId(null);
+                              return;
                             }
+                            startTransition(async () => {
+                              await deleteCustomerByAdminAction(user.id);
+                              if (selectedId === user.id) setSelectedId(null);
+                              router.refresh();
+                            });
                           }}
                           className="text-brand hover:underline"
                         >

@@ -5,7 +5,7 @@
 > - ✅ **Phase 2** — Storefront lengkap (Home Editorial Preview, Products Catalog, Product Detail + Customization A/B/C + Photo Frame, Cart, Checkout + Server Action validation)
 > - ✅ **Phase 3** — Profile & Auth UI (Login Email/Username, Register, Forgot Password, Edit Profile, Change Password, Manage Address, Order History, Guest Order Lookup)
 > - ✅ **Phase 4** — Admin Dashboard terpisah di `/admin` dengan server-side role guard (Dashboard, Product CRUD + Image Upload Preview, Customization Manager, Order Management, User Management, Promotion Management)
-> - ⏳ **Phase 5** — Integrasi Supabase (PostgreSQL, Auth, Storage, RLS) — siap diaktifkan mengikuti panduan di bawah ini.
+> - ✅ **Phase 5** — Integrasi Supabase (PostgreSQL, Storage, Server Actions, RLS) telah terhubung! Tambahkan `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, dan `SUPABASE_SERVICE_ROLE_KEY` ke `.env` (lokal) dan Vercel Environment Variables (production).
 
 ---
 

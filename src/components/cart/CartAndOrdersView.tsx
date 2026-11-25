@@ -3,8 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import type { OrderRecord, OrderStatus } from "@/types";
+import { lookupGuestOrderAction } from "@/app/(storefront)/cart/actions";
 import { OrderDetailModal } from "@/components/orders/OrderDetailModal";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -44,7 +45,7 @@ function matchesOrderFilter(status: OrderStatus, filter: OrderFilter): boolean {
   return status === filter;
 }
 
-export function CartAndOrdersView() {
+export function CartAndOrdersView({ liveMode = false }: { liveMode?: boolean }) {
   const searchParams = useSearchParams();
   const initialTab: MainTab = searchParams.get("tab") === "orders" ? "orders" : "cart";
 
@@ -54,12 +55,15 @@ export function CartAndOrdersView() {
   const [tab, setTab] = useState<MainTab>(initialTab);
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [selectedLiveOrder, setSelectedLiveOrder] = useState<OrderRecord | null>(null);
 
   // Guest Order Lookup state
   const [lookupCode, setLookupCode] = useState("");
   const [lookupVerify, setLookupVerify] = useState("");
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [guestFoundCode, setGuestFoundCode] = useState<string | null>(null);
+  const [guestFoundLive, setGuestFoundLive] = useState<OrderRecord | null>(null);
+  const [lookupPending, startLookup] = useTransition();
 
   const userOrders = useMemo(() => {
     if (!currentUser) return [];
@@ -69,25 +73,40 @@ export function CartAndOrdersView() {
   }, [currentUser, orders, orderFilter]);
 
   const guestFoundOrder = useMemo(() => {
+    if (liveMode) return guestFoundLive;
     if (!guestFoundCode) return null;
     return orders.find((o) => o.code === guestFoundCode) ?? null;
-  }, [guestFoundCode, orders]);
+  }, [guestFoundCode, guestFoundLive, liveMode, orders]);
 
   const selectedOrder: OrderRecord | null = useMemo(() => {
+    if (selectedLiveOrder) return selectedLiveOrder;
     if (!selectedOrderId) return null;
     return orders.find((o) => o.id === selectedOrderId) ?? null;
-  }, [orders, selectedOrderId]);
+  }, [orders, selectedLiveOrder, selectedOrderId]);
 
   function handleGuestLookup(e: React.FormEvent) {
     e.preventDefault();
     setLookupError(null);
     setGuestFoundCode(null);
+    setGuestFoundLive(null);
 
     const code = lookupCode.trim().toUpperCase();
     const verify = lookupVerify.trim().toLowerCase();
 
     if (!code || !verify) {
       setLookupError("Masukkan kode pesanan dan email atau 4 digit terakhir WhatsApp.");
+      return;
+    }
+
+    if (liveMode) {
+      startLookup(async () => {
+        const res = await lookupGuestOrderAction(code, verify);
+        if (!res.ok) {
+          setLookupError(res.error);
+          return;
+        }
+        setGuestFoundLive(res.order);
+      });
       return;
     }
 
@@ -501,8 +520,8 @@ export function CartAndOrdersView() {
                   ) : null}
 
                   <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <Button type="submit" arrow="→">
-                      Cek Pesanan
+                    <Button type="submit" disabled={lookupPending} arrow="→">
+                      {lookupPending ? "Mencari..." : "Cek Pesanan"}
                     </Button>
                     <Link
                       href="/account"
@@ -547,7 +566,10 @@ export function CartAndOrdersView() {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => setSelectedOrderId(guestFoundOrder.id)}
+                      onClick={() => {
+                        if (liveMode) setSelectedLiveOrder(guestFoundOrder);
+                        else setSelectedOrderId(guestFoundOrder.id);
+                      }}
                     >
                       View Detail
                     </Button>
@@ -560,7 +582,13 @@ export function CartAndOrdersView() {
       </div>
 
       {selectedOrder ? (
-        <OrderDetailModal order={selectedOrder} onClose={() => setSelectedOrderId(null)} />
+        <OrderDetailModal
+          order={selectedOrder}
+          onClose={() => {
+            setSelectedOrderId(null);
+            setSelectedLiveOrder(null);
+          }}
+        />
       ) : null}
     </section>
   );

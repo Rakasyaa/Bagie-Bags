@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { ProductCatalog } from "@/components/products/ProductCatalog";
 import { PageHero } from "@/components/ui/PageHero";
 import { getCategories, getProducts } from "@/lib/services/catalog";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Produk",
@@ -27,8 +30,11 @@ export default async function ProductsPage() {
           </p>
         }
       />
-      <ProductCatalog initialProducts={products} categories={categories} />
+      <ProductCatalog
+        initialProducts={products}
+        categories={categories}
+        liveMode={isSupabaseConfigured()}
+      />
     </>
   );
 }
-
