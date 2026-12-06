@@ -269,15 +269,21 @@ export function AdminOrdersView({
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <div className="rounded-2xl border border-rose/70 bg-ivory p-4 text-xs">
-                <Eyebrow className="mb-1.5">Kontak &amp; Alamat</Eyebrow>
+                <Eyebrow className="mb-1.5">Kontak &amp; Pengambilan</Eyebrow>
                 <p className="font-bold">{selected.shipping.recipientName}</p>
                 <p className="text-ink-soft">
                   {selected.shipping.whatsapp} · {selected.shipping.email}
                 </p>
                 <p className="mt-2 text-ink-soft">
-                  {selected.shipping.address}, Kec. {selected.shipping.district},{" "}
-                  {selected.shipping.city}, {selected.shipping.province}{" "}
-                  {selected.shipping.postalCode}
+                  {[
+                    selected.shipping.address,
+                    selected.shipping.district ? `Kec. ${selected.shipping.district}` : "",
+                    selected.shipping.city,
+                    selected.shipping.province,
+                    selected.shipping.postalCode,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
                 </p>
                 {selected.shipping.notes ? (
                   <p className="mt-2 italic text-wine">Catatan: &ldquo;{selected.shipping.notes}&rdquo;</p>

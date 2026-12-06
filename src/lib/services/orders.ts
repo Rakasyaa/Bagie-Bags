@@ -56,7 +56,11 @@ async function uploadDataUrlToCustomerBucket(
 export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceOrderResult> {
   const fieldErrors = validateCheckout(input.contact);
   if (Object.keys(fieldErrors).length > 0) {
-    return { ok: false, message: "Periksa kembali data pengiriman.", fieldErrors };
+    return { ok: false, message: "Periksa kembali data pemesan dan pembayaran.", fieldErrors };
+  }
+
+  if (!input.paymentProofDataUrl || !input.paymentProofFileName) {
+    return { ok: false, message: "Unggah bukti pembayaran QRIS terlebih dahulu." };
   }
 
   if (!Array.isArray(input.items) || input.items.length === 0) {
@@ -147,13 +151,17 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
     recipientName: input.contact.recipientName.trim(),
     email: input.contact.email.trim(),
     whatsapp: normalizePhone(input.contact.whatsapp.trim()),
-    address: input.contact.address.trim(),
+    address: input.contact.address.trim() || "Diambil langsung (Self-pickup)",
     district: input.contact.district.trim(),
     city: input.contact.city.trim(),
     province: input.contact.province,
     postalCode: input.contact.postalCode.trim(),
     notes: input.contact.notes.trim(),
   };
+
+  const safeProofName = input.paymentProofFileName
+    ? input.paymentProofFileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 60)
+    : null;
 
   if (isSupabaseAdminConfigured()) {
     const sb = createSupabaseAdminClient();
@@ -224,10 +232,22 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
       return { ok: false, message: `Gagal menyimpan item pesanan: ${itemsErr.message}` };
     }
 
+    let proofPath: string | null = null;
+    if (input.paymentProofDataUrl && safeProofName) {
+      proofPath = await uploadDataUrlToCustomerBucket(
+        input.paymentProofDataUrl,
+        `proofs/${code}/${Date.now()}-${safeProofName}`,
+      );
+      if (!proofPath) {
+        return { ok: false, message: "Gagal mengunggah bukti pembayaran ke penyimpanan." };
+      }
+    }
+
     const { error: payErr } = await sb.from("payments").insert({
       order_id: orderRow.id,
       method: input.contact.paymentMethod,
-      status: "unpaid",
+      status: proofPath ? "pending_verification" : "unpaid",
+      proof_storage_path: proofPath,
       amount: total,
     });
     if (payErr) {
@@ -240,10 +260,10 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
       userId: input.userId ?? null,
       isGuest: !input.userId,
       status: "pending_payment",
-      paymentStatus: "unpaid",
+      paymentStatus: proofPath ? "pending_verification" : "unpaid",
       paymentMethod: input.contact.paymentMethod as PaymentMethod,
-      paymentProofUrl: null,
-      paymentProofName: null,
+      paymentProofUrl: proofPath ? (input.paymentProofDataUrl ?? null) : null,
+      paymentProofName: proofPath ? safeProofName : null,
       items,
       subtotal,
       addonTotal,
@@ -264,10 +284,10 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
     userId: input.userId ?? null,
     isGuest: !input.userId,
     status: "pending_payment",
-    paymentStatus: "unpaid",
+    paymentStatus: input.paymentProofDataUrl ? "pending_verification" : "unpaid",
     paymentMethod: input.contact.paymentMethod as PaymentMethod,
-    paymentProofUrl: null,
-    paymentProofName: null,
+    paymentProofUrl: input.paymentProofDataUrl ?? null,
+    paymentProofName: safeProofName,
     items,
     subtotal,
     addonTotal,

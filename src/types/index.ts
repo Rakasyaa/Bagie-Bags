@@ -273,6 +273,8 @@ export interface PlaceOrderInput {
   contact: CheckoutFormValues;
   items: PlaceOrderItemInput[];
   userId?: string | null;
+  paymentProofFileName?: string | null;
+  paymentProofDataUrl?: string | null;
 }
 
 /** table: order_items (snapshot konfigurasi saat order dibuat) */

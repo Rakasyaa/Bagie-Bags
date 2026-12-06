@@ -256,14 +256,21 @@ export function OrderDetailModal({
         {/* Shipping & Total */}
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <div className="rounded-2xl border border-rose/70 bg-ivory p-4 text-xs leading-relaxed">
-            <Eyebrow className="mb-2">Pengiriman</Eyebrow>
+            <Eyebrow className="mb-2">Pengambilan / Pengiriman</Eyebrow>
             <p className="font-bold">{order.shipping.recipientName}</p>
             <p className="text-ink-soft">
               {order.shipping.whatsapp} · {order.shipping.email}
             </p>
             <p className="mt-2 text-ink-soft">
-              {order.shipping.address}, Kec. {order.shipping.district}, {order.shipping.city},{" "}
-              {order.shipping.province} {order.shipping.postalCode}
+              {[
+                order.shipping.address,
+                order.shipping.district ? `Kec. ${order.shipping.district}` : "",
+                order.shipping.city,
+                order.shipping.province,
+                order.shipping.postalCode,
+              ]
+                .filter(Boolean)
+                .join(", ")}
             </p>
             {order.shipping.notes ? (
               <p className="mt-2 italic text-ink-soft">Catatan: &ldquo;{order.shipping.notes}&rdquo;</p>

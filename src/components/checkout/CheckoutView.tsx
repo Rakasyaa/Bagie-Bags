@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import type {
   CheckoutFieldErrors,
   CheckoutFormValues,
   OrderRecord,
   PaymentMethod,
+  UploadedPhoto,
 } from "@/types";
 import { submitCheckoutAction } from "@/app/(storefront)/checkout/actions";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -16,8 +17,8 @@ import { Badge, Eyebrow } from "@/components/ui/Typography";
 import { cartActions } from "@/lib/cart/cart-store";
 import { useCart } from "@/lib/cart/use-cart";
 import { cn } from "@/lib/cn";
-import { INDONESIAN_PROVINCES } from "@/lib/data/provinces";
 import { formatDateTime, formatRupiah } from "@/lib/format";
+import { preparePhoto } from "@/lib/images/prepare-photo";
 import { orderStatusLabel, paymentMethodLabel, paymentStatusLabel } from "@/lib/orders/labels";
 import { demoActions } from "@/lib/store/demo-store";
 import { useDemoState } from "@/lib/store/use-demo-state";
@@ -29,15 +30,15 @@ import {
 
 const PAYMENT_INSTRUCTIONS: Record<PaymentMethod, { title: string; detail: string }> = {
   bank_transfer: {
-    title: "Transfer Bank (Simulasi)",
+    title: "Transfer Bank",
     detail: "BCA 1234567890 a.n. Bagiee Bags Studio — nominal sesuai total pesanan.",
   },
   qris: {
-    title: "QRIS Bagiee Bags (Simulasi)",
-    detail: "Scan kode QRIS resmi yang dikirim admin atau melalui payment gateway saat aktif.",
+    title: "Pembayaran QRIS Bagiee Bags",
+    detail: "Scan kode QRIS resmi Bagiee Bags dan unggah bukti pembayaran untuk diverifikasi admin.",
   },
   ewallet: {
-    title: "E-Wallet (Simulasi)",
+    title: "E-Wallet",
     detail: "GoPay / OVO / DANA ke 0895-6389-21313 a.n. Bagiee Bags.",
   },
 };
@@ -46,14 +47,18 @@ export function CheckoutView() {
   const { items, hydrated: cartHydrated, summary } = useCart();
   const { currentUser, hydrated: demoHydrated } = useDemoState();
 
+  const proofFileRef = useRef<HTMLInputElement>(null);
   const [overrides, setOverrides] = useState<Partial<CheckoutFormValues>>({});
   const [errors, setErrors] = useState<CheckoutFieldErrors>({});
+  const [paymentProof, setPaymentProof] = useState<UploadedPhoto | null>(null);
+  const [proofError, setProofError] = useState<string | null>(null);
+  const [uploadingProof, setUploadingProof] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [itemErrors, setItemErrors] = useState<string[]>([]);
   const [placedOrder, setPlacedOrder] = useState<OrderRecord | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  // Turunkan default dari profil & alamat utama jika customer login (tanpa useEffect)
+  // Turunkan default dari profil jika customer login (tanpa useEffect)
   const form: CheckoutFormValues = useMemo(() => {
     const def =
       demoHydrated && currentUser
@@ -84,20 +89,22 @@ export function CheckoutView() {
     setServerError(null);
   }
 
-  function applySavedAddress(addressId: string) {
-    const addr = currentUser?.addresses.find((a) => a.id === addressId);
-    if (!addr) return;
-    setOverrides((prev) => ({
-      ...prev,
-      recipientName: addr.recipientName,
-      whatsapp: addr.whatsapp,
-      address: addr.address,
-      district: addr.district,
-      city: addr.city,
-      province: addr.province,
-      postalCode: addr.postalCode,
-    }));
-    setErrors({});
+  async function handleProofChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingProof(true);
+    setProofError(null);
+    setServerError(null);
+    const res = await preparePhoto(file, {
+      maxBytes: 5 * 1024 * 1024,
+      acceptedTypes: ["image/jpeg", "image/png", "image/webp"],
+    });
+    setUploadingProof(false);
+    if (!res.ok) {
+      setProofError(res.error);
+      return;
+    }
+    setPaymentProof(res.photo);
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -108,7 +115,13 @@ export function CheckoutView() {
     const clientErrors = validateCheckout(form);
     if (Object.keys(clientErrors).length > 0) {
       setErrors(clientErrors);
-      setServerError("Lengkapi seluruh data pengiriman dan pilih metode pembayaran.");
+      setServerError("Lengkapi seluruh data pemesan terlebih dahulu.");
+      return;
+    }
+
+    if (!paymentProof) {
+      setProofError("Unggah bukti pembayaran QRIS terlebih dahulu.");
+      setServerError("Silakan scan QRIS dan unggah bukti pembayaranmu.");
       return;
     }
 
@@ -116,6 +129,8 @@ export function CheckoutView() {
       const result = await submitCheckoutAction({
         contact: form,
         userId: currentUser?.id ?? null,
+        paymentProofFileName: paymentProof.fileName,
+        paymentProofDataUrl: paymentProof.previewDataUrl,
         items: items.map((item) => ({
           productId: item.productId,
           quantity: item.quantity,
@@ -161,11 +176,12 @@ export function CheckoutView() {
           </div>
 
           <h2 className="display mt-4 text-[clamp(34px,4vw,50px)]">
-            Pesanan dibuat, <em>menunggu pembayaran.</em>
+            Pesanan dibuat, <em>menunggu verifikasi.</em>
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-            Simpan kode pesanan di bawah ini untuk melacak status pesananmu kapan saja. Pembayaran{" "}
-            <strong>belum dianggap lunas</strong> sebelum terverifikasi.
+            Simpan kode pesanan di bawah ini untuk melacak status pesananmu kapan saja. Admin akan
+            memverifikasi bukti pembayaran QRIS kamu dan menghubungi via WhatsApp saat pesanan siap
+            diambil.
           </p>
 
           <div className="mt-6 rounded-2xl border border-ink bg-ivory p-5">
@@ -186,11 +202,12 @@ export function CheckoutView() {
             <p className="mt-2 font-mono text-sm font-bold">
               Total: {formatRupiah(placedOrder.total)}
             </p>
-            <p className="mt-3 text-[11px] text-ink-soft">
-              Metode pembayaran saat ini berjalan dalam mode <strong>simulasi UI</strong> dan siap
-              dihubungkan ke payment gateway / verifikasi manual di Supabase pada Phase 5. Kamu dapat
-              mengunggah bukti bayar preview lewat halaman Pesanan.
-            </p>
+            {placedOrder.paymentProofName ? (
+              <p className="mt-2 text-[11px] text-wine">
+                Bukti bayar terunggah: <strong>{placedOrder.paymentProofName}</strong> (Menunggu
+                Verifikasi Admin)
+              </p>
+            ) : null}
           </div>
 
           <div className="mt-5 rounded-2xl bg-blush-soft px-4 py-3 text-[11px] leading-relaxed text-wine">
@@ -280,40 +297,32 @@ export function CheckoutView() {
                 Pesanan ini akan otomatis terhubung ke riwayat pesanan akunmu.
               </p>
             </div>
-            {currentUser.addresses.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[10px] text-ink-soft">ALAMAT TERSIMPAN:</span>
-                {currentUser.addresses.map((addr) => (
-                  <button
-                    key={addr.id}
-                    type="button"
-                    onClick={() => applySavedAddress(addr.id)}
-                    className="rounded-full border border-rose bg-ivory px-3 py-1 font-medium transition hover:border-ink hover:bg-blush-soft"
-                  >
-                    {addr.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="grid gap-10 lg:grid-cols-[1.35fr_1fr] lg:items-start">
-          {/* Left: Shipping & Payment Form */}
+          {/* Left: Contact & QRIS Payment Form */}
           <div className="space-y-8">
             <div className="rounded-[1.75rem] border border-rose/80 bg-cream p-6 md:p-8">
-              <Eyebrow>1. Informasi Penerima &amp; Pengiriman</Eyebrow>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Eyebrow className="mb-0">1. Informasi Pemesan &amp; Pengambilan</Eyebrow>
+                <Badge tone="blush">Self-Pickup</Badge>
+              </div>
+              <p className="mt-2 text-xs text-ink-soft">
+                Pesanan diambil langsung (tidak dikirim). Admin akan mengabari jadwal pengambilan
+                melalui WhatsApp setelah charm selesai dibuat.
+              </p>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <label htmlFor="recipientName" className="mb-1.5 block text-xs font-bold">
-                    Nama Penerima <span className="text-brand">*</span>
+                    Nama Pemesan <span className="text-brand">*</span>
                   </label>
                   <input
                     id="recipientName"
                     type="text"
                     value={form.recipientName}
                     onChange={(e) => setField("recipientName", e.target.value)}
-                    placeholder="Nama lengkap penerima"
+                    placeholder="Nama lengkap pemesan"
                     className={inputClass(Boolean(errors.recipientName))}
                   />
                   {errors.recipientName ? (
@@ -353,9 +362,10 @@ export function CheckoutView() {
                   ) : null}
                 </div>
 
-                <div className="sm:col-span-2">
+                {/* Alamat lengkap di-hide karena pesanan diambil langsung oleh pembeli */}
+                <div className="hidden sm:col-span-2" aria-hidden="true">
                   <label htmlFor="address" className="mb-1.5 block text-xs font-bold">
-                    Alamat Lengkap <span className="text-brand">*</span>
+                    Alamat Lengkap
                   </label>
                   <textarea
                     id="address"
@@ -365,82 +375,6 @@ export function CheckoutView() {
                     placeholder="Nama jalan, nomor rumah/kos, RT/RW, patokan"
                     className={inputClass(Boolean(errors.address))}
                   />
-                  {errors.address ? (
-                    <p className="mt-1 text-[11px] text-brand">{errors.address}</p>
-                  ) : null}
-                </div>
-
-                <div>
-                  <label htmlFor="district" className="mb-1.5 block text-xs font-bold">
-                    Kecamatan <span className="text-brand">*</span>
-                  </label>
-                  <input
-                    id="district"
-                    type="text"
-                    value={form.district}
-                    onChange={(e) => setField("district", e.target.value)}
-                    placeholder="Kecamatan"
-                    className={inputClass(Boolean(errors.district))}
-                  />
-                  {errors.district ? (
-                    <p className="mt-1 text-[11px] text-brand">{errors.district}</p>
-                  ) : null}
-                </div>
-
-                <div>
-                  <label htmlFor="city" className="mb-1.5 block text-xs font-bold">
-                    Kota / Kabupaten <span className="text-brand">*</span>
-                  </label>
-                  <input
-                    id="city"
-                    type="text"
-                    value={form.city}
-                    onChange={(e) => setField("city", e.target.value)}
-                    placeholder="Kota / Kabupaten"
-                    className={inputClass(Boolean(errors.city))}
-                  />
-                  {errors.city ? <p className="mt-1 text-[11px] text-brand">{errors.city}</p> : null}
-                </div>
-
-                <div>
-                  <label htmlFor="province" className="mb-1.5 block text-xs font-bold">
-                    Provinsi <span className="text-brand">*</span>
-                  </label>
-                  <select
-                    id="province"
-                    value={form.province}
-                    onChange={(e) => setField("province", e.target.value)}
-                    className={inputClass(Boolean(errors.province))}
-                  >
-                    <option value="">Pilih Provinsi</option>
-                    {INDONESIAN_PROVINCES.map((prov) => (
-                      <option key={prov} value={prov}>
-                        {prov}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.province ? (
-                    <p className="mt-1 text-[11px] text-brand">{errors.province}</p>
-                  ) : null}
-                </div>
-
-                <div>
-                  <label htmlFor="postalCode" className="mb-1.5 block text-xs font-bold">
-                    Kode Pos <span className="text-brand">*</span>
-                  </label>
-                  <input
-                    id="postalCode"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={5}
-                    value={form.postalCode}
-                    onChange={(e) => setField("postalCode", e.target.value.replace(/\D/g, ""))}
-                    placeholder="5 digit kode pos"
-                    className={inputClass(Boolean(errors.postalCode))}
-                  />
-                  {errors.postalCode ? (
-                    <p className="mt-1 text-[11px] text-brand">{errors.postalCode}</p>
-                  ) : null}
                 </div>
 
                 <div className="sm:col-span-2">
@@ -460,39 +394,114 @@ export function CheckoutView() {
               </div>
             </div>
 
-            {/* Payment Method */}
+            {/* Payment Method: QRIS Only + Upload Bukti Bayar */}
             <div className="rounded-[1.75rem] border border-rose/80 bg-cream p-6 md:p-8">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Eyebrow className="mb-0">2. Metode Pembayaran</Eyebrow>
-                <Badge tone="blush">Simulasi UI</Badge>
+                <Eyebrow className="mb-0">2. Metode Pembayaran — QRIS</Eyebrow>
+                <Badge tone="ink">QRIS Resmi</Badge>
               </div>
               <p className="mt-2 text-xs text-ink-soft">
-                Struktur siap diintegrasikan dengan payment gateway. Setelah membuat pesanan, status
-                otomatis berada di <strong>Menunggu Pembayaran</strong>.
+                Scan kode QRIS di bawah ini menggunakan aplikasi mobile banking atau e-wallet, lalu
+                unggah screenshot bukti pembayarannya sebelum menekan Buat Pesanan.
               </p>
 
-              <div className="mt-4 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Metode pembayaran">
-                {PAYMENT_METHODS.map((method) => {
-                  const active = form.paymentMethod === method.value;
-                  return (
-                    <button
-                      key={method.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => setField("paymentMethod", method.value)}
-                      className={cn(
-                        "rounded-2xl border p-4 text-left transition",
-                        active
-                          ? "border-ink bg-blush-soft ring-1 ring-ink"
-                          : "border-rose bg-ivory hover:border-ink/50",
-                      )}
-                    >
+              <div className="mt-4" role="radiogroup" aria-label="Metode pembayaran">
+                {PAYMENT_METHODS.map((method) => (
+                  <div
+                    key={method.value}
+                    role="radio"
+                    aria-checked={form.paymentMethod === method.value}
+                    className="rounded-2xl border border-ink bg-blush-soft/70 p-4 ring-1 ring-ink"
+                  >
+                    <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-bold">{method.label}</p>
-                      <p className="mt-1 text-[11px] text-ink-soft">{method.description}</p>
-                    </button>
-                  );
-                })}
+                      <span className="rounded-full bg-ink px-2.5 py-0.5 font-mono text-[10px] text-ivory">
+                        Dipilih
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-ink-soft">{method.description}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* QRIS Image & Payment Proof Upload */}
+              <div className="mt-5 grid gap-6 rounded-2xl border border-rose bg-ivory p-5 md:grid-cols-[240px_1fr] md:items-center">
+                <div className="mx-auto w-full max-w-[240px] overflow-hidden rounded-2xl border border-rose bg-white p-3 text-center shadow-xs">
+                  <div className="relative aspect-square w-full overflow-hidden rounded-xl">
+                    <Image
+                      src="/assets/images/QRIS.png"
+                      alt="Kode QRIS Bagiee Bags"
+                      fill
+                      sizes="240px"
+                      className="object-contain"
+                    />
+                  </div>
+                  <p className="mt-2 font-mono text-[10px] font-bold text-ink">
+                    Total: {formatRupiah(summary.total)}
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <p className="text-xs font-bold">
+                      Unggah Bukti Pembayaran <span className="text-brand">*</span>
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">
+                      Format JPG, PNG, atau WEBP (maks. 5 MB). Pastikan nominal{" "}
+                      <strong>{formatRupiah(summary.total)}</strong> terlihat jelas pada bukti
+                      transfer/QRIS.
+                    </p>
+                  </div>
+
+                  <input
+                    ref={proofFileRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleProofChange}
+                    className="sr-only"
+                  />
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button
+                      type="button"
+                      variant={paymentProof ? "outline" : "brand"}
+                      size="sm"
+                      disabled={uploadingProof}
+                      onClick={() => proofFileRef.current?.click()}
+                    >
+                      {uploadingProof
+                        ? "Memproses gambar..."
+                        : paymentProof
+                          ? "Ganti Bukti Pembayaran"
+                          : "Pilih Bukti Pembayaran"}
+                    </Button>
+                    {paymentProof ? (
+                      <span className="text-[11px] font-medium text-wine">
+                        ✓ {paymentProof.fileName}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {paymentProof ? (
+                    <div className="flex items-center gap-3 rounded-xl border border-rose/80 bg-cream p-2.5">
+                      <div className="relative size-14 shrink-0 overflow-hidden rounded-lg border border-rose bg-white">
+                        <Image
+                          src={paymentProof.previewDataUrl}
+                          alt="Preview bukti pembayaran"
+                          fill
+                          unoptimized
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0 text-[11px]">
+                        <p className="truncate font-bold text-ink">{paymentProof.fileName}</p>
+                        <p className="text-ink-soft">Siap dikirim bersama pesanan</p>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {proofError ? <p className="text-[11px] text-brand">{proofError}</p> : null}
+                </div>
               </div>
               {errors.paymentMethod ? (
                 <p className="mt-2 text-[11px] text-brand">{errors.paymentMethod}</p>
