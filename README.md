@@ -1,4 +1,4 @@
-* [ ] 
+* [ ]
 
 # Bagiee Bags — Prototype Storefront
 
