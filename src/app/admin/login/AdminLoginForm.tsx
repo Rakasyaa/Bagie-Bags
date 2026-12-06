@@ -82,19 +82,6 @@ export function AdminLoginForm() {
           </Button>
         </form>
 
-        <div className="mt-6 rounded-2xl bg-blush-soft px-4 py-3 text-[11px] leading-relaxed text-wine">
-          <strong>Kredensial Demo Lokal (Phase 4):</strong>
-          <br />
-          Email: <code className="font-mono">admin@bagieebags.com</code>
-          <br />
-          Password: <code className="font-mono">bagiee-admin-2026</code>
-          <br />
-          <span className="text-ink-soft">
-            Pada Phase 5, verifikasi diganti ke Supabase Auth + pengecekan kolom{" "}
-            <code className="font-mono">profiles.role = &apos;admin&apos;</code>.
-          </span>
-        </div>
-
         <div className="mt-5 text-center">
           <Link
             href="/"

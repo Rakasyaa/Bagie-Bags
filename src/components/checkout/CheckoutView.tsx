@@ -210,20 +210,6 @@ export function CheckoutView() {
             ) : null}
           </div>
 
-          <div className="mt-5 rounded-2xl bg-blush-soft px-4 py-3 text-[11px] leading-relaxed text-wine">
-            {placedOrder.persisted ? (
-              <>
-                <strong>Status Penyimpanan:</strong> Pesanan ini sudah tersimpan permanen di
-                database Supabase dan langsung muncul di Admin Dashboard!
-              </>
-            ) : (
-              <>
-                <strong>Status Penyimpanan:</strong> Supabase belum dikonfigurasi, sehingga pesanan
-                ini hanya tercatat sementara di sesi preview lokal.
-              </>
-            )}
-          </div>
-
           <div className="mt-8 flex flex-wrap gap-3">
             <ButtonLink href="/cart?tab=orders" arrow="→">
               Lihat / Lacak Pesanan

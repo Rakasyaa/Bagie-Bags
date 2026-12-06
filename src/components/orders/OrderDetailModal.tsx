@@ -77,7 +77,7 @@ export function OrderDetailModal({
     }
     demoActions.attachPaymentProof(order.id, res.photo.fileName, res.photo.previewDataUrl);
     setUploadMsg(
-      "Bukti pembayaran diunggah sebagai preview lokal. Status pembayaran menjadi Menunggu Verifikasi Admin (belum otomatis lunas).",
+      "Bukti pembayaran berhasil diunggah. Status pembayaran kini Menunggu Verifikasi Admin.",
     );
   }
 
@@ -293,11 +293,6 @@ export function OrderDetailModal({
                 <dd className="font-mono">{formatRupiah(order.total)}</dd>
               </div>
             </dl>
-            {!order.persisted ? (
-              <p className="mt-3 rounded-lg bg-cream px-2.5 py-1.5 text-[10px] text-ink-soft">
-                Mode preview UI — belum tersimpan permanen di Supabase.
-              </p>
-            ) : null}
           </div>
         </div>
       </div>

@@ -394,8 +394,8 @@ export function AdminUsersView({
               </div>
               {modalMode === "add" ? (
                 <p className="rounded-xl bg-blush-soft px-3 py-2 text-[11px] text-wine">
-                  Password tidak dibuat manual oleh admin. Saat Supabase Auth aktif, undangan set
-                  password akan dikirim ke email pelanggan.
+                  Password tidak dibuat manual oleh admin. Akun pelanggan dibuat melalui halaman
+                  Register agar autentikasi tetap aman.
                 </p>
               ) : null}
               {error ? <p className="text-xs text-brand">{error}</p> : null}

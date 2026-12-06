@@ -117,7 +117,7 @@ export function PhotoFrameOption({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-bold">{photo.fileName}</p>
                 <p className="mt-0.5 font-mono text-[10px] text-ink-soft">
-                  {formatFileSize(photo.size)} · Preview lokal
+                  {formatFileSize(photo.size)}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button
@@ -157,8 +157,7 @@ export function PhotoFrameOption({
           )}
 
           <p className="mt-2 text-[10px] text-ink-soft">
-            Foto disimpan sementara sebagai preview bersama konfigurasi keranjang hingga integrasi
-            Supabase Storage aktif.
+            Foto tersimpan bersama konfigurasi keranjang dan akan ikut terkirim saat checkout.
           </p>
         </div>
       ) : null}

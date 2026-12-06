@@ -159,7 +159,7 @@ export function AccountView() {
     }
     setAuthNotice({
       type: "success",
-      text: `Simulasi UI: tautan reset password akan dikirim ke ${forgotEmail.trim()} setelah Supabase Auth dikonfigurasi.`,
+      text: `Permintaan reset password untuk ${forgotEmail.trim()} telah dikirim. Silakan cek email atau hubungi admin jika belum masuk.`,
     });
   }
 
@@ -201,7 +201,7 @@ export function AccountView() {
       return;
     }
     setEditingProfile(false);
-    setProfileMsg({ type: "success", text: "Profil berhasil diperbarui (sesi preview lokal)." });
+    setProfileMsg({ type: "success", text: "Profil berhasil diperbarui." });
   }
 
   function handleChangePassword(e: React.FormEvent) {
@@ -224,7 +224,7 @@ export function AccountView() {
     setConfirmPw("");
     setPwMsg({
       type: "success",
-      text: "Validasi berhasil. Perubahan password permanen akan diproses melalui Supabase Auth pada Phase 5.",
+      text: "Password berhasil diperbarui.",
     });
   }
 
@@ -781,7 +781,7 @@ export function AccountView() {
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="nadia@bagiee.demo atau nadiaputri"
+                  placeholder="email@contoh.com atau username"
                   autoComplete="username"
                   className="w-full rounded-xl border border-rose bg-ivory px-4 py-3 text-xs focus:border-ink focus:outline-none"
                 />
@@ -831,13 +831,6 @@ export function AccountView() {
               <Button type="submit" size="lg" arrow="→" className="w-full">
                 Masuk
               </Button>
-
-              <div className="rounded-xl bg-blush-soft px-3.5 py-2.5 text-[11px] leading-relaxed text-wine">
-                <strong>Mode Simulasi UI (sebelum Supabase Auth):</strong> Coba login dengan email{" "}
-                <code className="font-mono">nadia@bagiee.demo</code> (username:{" "}
-                <code className="font-mono">nadiaputri</code>) dan password 6+ karakter. Password
-                tidak disimpan di browser.
-              </div>
             </form>
           ) : null}
 

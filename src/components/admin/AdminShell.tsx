@@ -5,9 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { adminLogoutAction } from "@/app/admin/login/actions";
-import { Badge } from "@/components/ui/Typography";
 import { cn } from "@/lib/cn";
-import { demoActions } from "@/lib/store/demo-store";
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Dashboard", exact: true },
@@ -20,11 +18,9 @@ const ADMIN_NAV = [
 
 export function AdminShell({
   adminEmail,
-  liveMode = false,
   children,
 }: {
   adminEmail: string;
-  liveMode?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -106,33 +102,6 @@ export function AdminShell({
         </div>
 
         <div className="mt-6 space-y-3 border-t border-rose/60 pt-4">
-          <div className="rounded-xl bg-blush-soft/80 p-3 text-[11px]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-bold text-wine">
-                {liveMode ? "Supabase Live" : "Preview Mode"}
-              </span>
-              <Badge tone={liveMode ? "ink" : "ivory"}>{liveMode ? "DB" : "Local"}</Badge>
-            </div>
-            <p className="mt-1 leading-relaxed text-ink-soft">
-              {liveMode
-                ? "Terhubung langsung ke PostgreSQL & Storage Supabase."
-                : "Perubahan tersimpan di browser sementara hingga Supabase dikonfigurasi."}
-            </p>
-            {!liveMode ? (
-              <button
-                type="button"
-                onClick={() => {
-                  if (window.confirm("Reset seluruh data demo kembali ke kondisi awal?")) {
-                    demoActions.resetAll();
-                  }
-                }}
-                className="mt-2 font-mono text-[10px] font-medium text-brand underline underline-offset-4"
-              >
-                Reset data demo
-              </button>
-            ) : null}
-          </div>
-
           <div className="px-1 text-[11px] text-ink-soft">
             <p className="truncate font-medium text-ink">{adminEmail}</p>
             <div className="mt-2 flex items-center justify-between gap-2">
