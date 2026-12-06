@@ -1,17 +1,15 @@
-* [ ]
-
-# Bagiee Bags — Prototype Storefront
+# Bagiee Bags — Storefront & Admin E-Commerce
 
 <p align="center">
-  <img src="./assets/logo/logo_rb_bagiee.bags.png" alt="Logo Bagiee Bags" width="220">
+  <img src="./public/assets/logo/logo_rb_bagiee.bags.png" alt="Logo Bagiee Bags" width="200">
 </p>
 
 <p align="center">
-  <strong>Bagiee Bags</strong> — playful bags, little charms, and pieces made to carry your story.
+  <strong>Bagiee Bags</strong> — Everything About Charm. Playful handmade macrame bag charms, customizable to carry your story.
 </p>
 
 <p align="center">
-  <a href="https://rakasyaa.github.io/Bagie-Bags/">Live Demo</a>
+  <a href="https://bagie-bags.vercel.app">Live Website</a>
    • 
   <a href="https://github.com/rakasyaa/Bagie-Bags">Repository</a>
 </p>
@@ -20,301 +18,122 @@
 
 ## ✨ Overview
 
-**Bagiee Bags** adalah prototype storefront untuk brand tas dan aksesori yang mengusung karakter **playful, personal, dan penuh warna**.
+**Bagiee Bags** adalah aplikasi web e-commerce storefront dan admin dashboard untuk brand bag charm handmade *Bagiee Bags* yang mengusung karakter **warm, playful, personal, dan customizable**.
 
-Website ini dikembangkan sebagai eksplorasi awal pengalaman digital Bagiee Bags sebelum diintegrasikan dengan sistem e-commerce, backend, pembayaran, dan manajemen produk secara penuh.
-
-Prototype dibuat menggunakan **HTML, CSS, dan JavaScript vanilla** sehingga ringan, sederhana, responsif, dan dapat langsung di-deploy menggunakan GitHub Pages tanpa membutuhkan framework maupun backend.
+Website ini dibangun menggunakan **Next.js (App Router)**, **React 19**, **TypeScript**, dan **Tailwind CSS v4**, serta terhubung langsung dengan **Supabase** (PostgreSQL & Storage) dan di-deploy di **Vercel**.
 
 ### 🌐 Live Website
 
-**https://rakasyaa.github.io/Bagie-Bags/**
+[bagie-bags.vercel.app](https://bagie-bags.vercel.app/products)
 
 ---
 
-## 🎨 Brand Direction
+## 🎨 Brand & Visual System
 
-Visual website dirancang untuk mencerminkan karakter Bagiee Bags yang **warm, playful, expressive, dan approachable**.
+Palet antarmuka dirancang hangat dan konsisten di seluruh storefront maupun admin panel:
 
-Palet antarmuka menggunakan kombinasi:
-
-- 🔴 Logo Red
-- 🌸 Soft Pink
-- 🥛 Warm Cream
-- 🤍 Ivory
-- 🤎 Dark Brown
-- ❤️ Light Red
-
-Pendekatan visual ini digunakan pada navigasi, hero section, product cards, buttons, typography, dan elemen pendukung lainnya agar identitas brand tetap konsisten di seluruh halaman.
+- **Brand Red (`#a11b20`)** — Aksen utama, tombol aksi, dan highlight
+- **Ivory (`#fef9f2`)** & **Warm Cream (`#f8efe4`)** — Latar belakang editorial
+- **Blush (`#fde1e3`)** & **Rose (`#e7b4b8`)** — Border, kartu, dan elemen aksen lembut
+- **Ink (`#2b2020`)** & **Wine (`#722f37`)** — Tipografi dan kontras tinggi
 
 ---
 
-## 🛍️ Product Preview
+## 🚀 Fitur Utama
 
-| What's in Our Charm | Lipiee | Wiggie | Bloomie |
-| :-----------------: | :----: | :----: | :-----: |
-|                    |        |        |        |
+### 1. Storefront Pelanggan
 
-Seluruh foto produk yang digunakan dalam prototype tersimpan secara lokal di folder [`assets/products`](./assets/products).
+- **Home (`/`)**
+  - Hero section, pengenalan brand (*Made to be Uniquely Yours*), dan **Product Preview** zig-zag (*What's in Our Charm?, Lipiee, Wiggie, Bloomie*) dengan harga yang sinkron langsung dari katalog database.
+  - Banner promosi dinamis yang dapat dikelola dari Admin Panel.
+  - **FAQ & Tanya Admin ke WhatsApp (`#faq`)**: Accordion pertanyaan umum serta kotak pesan dengan template pertanyaan cepat atau input pertanyaan bebas yang langsung diarahkan ke WhatsApp admin.
+- **Katalog Produk (`/products`)**
+  - Menampilkan produk langsung dari Supabase dengan pencarian, filter koleksi/kategori (*All, New Arrivals, Best Sellers, Halloween Edit*), pengurutan harga, dan filter ketersediaan.
+- **Detail & Kustomisasi Produk (`/products/[slug]`)**
+  - Pilihan warna benang kustom untuk slot **A, B, C** (terpisah antara seri *Bagiee Yarn* dan *Crafty Crap Collab*).
+  - Opsi tambahan **Photo Frame** lengkap dengan upload & preview foto langsung di halaman produk serta kalkulasi harga total otomatis.
+- **Tentang Kami (`/about`)**
+  - Cerita brand (*Our story*), nilai utama (*What we carry*), dan panduan **Cara Memesan (`#cara-memesan`)** langkah demi langkah sesuai alur website.
+- **Keranjang & Lacak Pesanan (`/cart`)**
+  - Keranjang belanja persisten (`localStorage`) lengkap dengan ringkasan kustomisasi warna & foto.
+  - Pelacakan pesanan untuk customer maupun guest menggunakan **Kode Pesanan (`BGE-...`)** dan verifikasi email / 4 digit terakhir WhatsApp, lengkap dengan detail timeline status pesanan.
+- **Checkout Self-Pickup & Pembayaran QRIS (`/checkout`)**
+  - Menggunakan alur **Self-Pickup** (diambil langsung oleh pembeli tanpa form alamat pengiriman; kolom alamat lengkap disembunyikan di kode).
+  - Validasi data pemesan & kalkulasi ulang harga di server (*Server Actions*).
+  - Satu metode pembayaran resmi menggunakan **QRIS Bagiee Bags** (`/assets/images/QRIS.png`) disertai wajib **upload bukti pembayaran** yang tersimpan ke Supabase Storage.
+- **Akun Pelanggan (`/account`)**
+  - Login, pendaftaran akun, manajemen profil, alamat tersimpan, dan riwayat pesanan.
+- **Footer & Sosial Media**
+  - Instagram: `bagiee.bags`
+  - WhatsApp: `0895-6389-21313 (@bagieebags)`
+  - TikTok: `@bagiee.bags`
 
----
+### 2. Admin Panel (`/admin`)
 
-## 📄 Pages
-
-| Page                     | File                                            | Description                                                                                        |
-| ------------------------ | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| **Home**           | [`index.html`](./index.html)                   | Hero section, featured collection, product filtering, brand introduction, dan informasi pendukung. |
-| **Products**       | [`products.html`](./products.html)             | Katalog seluruh produk yang tersedia dalam prototype.                                              |
-| **Product Detail** | [`product-detail.html`](./product-detail.html) | Informasi detail produk berdasarkan item yang dipilih dari katalog.                                |
-| **About Us**       | [`AboutUs.html`](./AboutUs.html)               | Cerita, nilai, dan identitas Bagiee Bags.                                                          |
-| **Cart**           | [`keranjang.html`](./keranjang.html)           | Tampilan prototype untuk kondisi keranjang kosong.                                                 |
-| **User Account**   | [`user.html`](./user.html)                     | Tampilan prototype untuk login dan pembuatan akun.                                                 |
-
----
-
-## 🚀 Features
-
-### Storefront
-
-- Responsive homepage dengan hero section.
-- Featured product collection.
-- Product catalog dengan delapan produk.
-- Product detail page yang dinamis.
-- Product filtering berdasarkan koleksi:
-
-  - All
-  - New Arrivals
-  - Best Sellers
-  - Halloween Edit
-- Product image preview menggunakan aset lokal.
-- Navigasi antar halaman yang konsisten.
-
-### User Interface
-
-- Responsive layout untuk desktop, tablet, dan mobile.
-- Responsive mobile navigation.
-- Consistent header dan footer.
-- Shopping cart interface.
-- User account interface.
-- Favicon dan brand assets.
-- Cart icon dan account icon.
-- WhatsApp contact link.
-- Hover dan interaction states pada elemen UI.
-
-### Dynamic Product Detail
-
-Halaman detail produk dapat menampilkan produk berdasarkan parameter URL.
-
-Contoh:
-
-```text
-product-detail.html?id=everyday-tote
-```
-
-Parameter tersebut digunakan oleh JavaScript untuk menentukan produk yang akan ditampilkan pada halaman detail.
-
----
-
-## 🧩 Prototype Scope
-
-Website ini merupakan **frontend prototype**, sehingga beberapa fitur masih bersifat simulasi.
-
-| Feature           |    Status    |
-| ----------------- | :----------: |
-| Product Catalog   |      ✅      |
-| Product Filtering |      ✅      |
-| Product Detail    |      ✅      |
-| Responsive Layout |      ✅      |
-| Mobile Navigation |      ✅      |
-| Shopping Cart UI  | 🟡 Prototype |
-| User Account UI   | 🟡 Prototype |
-| Authentication    |      ⏳      |
-| Checkout          |      ⏳      |
-| Payment           |      ⏳      |
-| Order Management  |      ⏳      |
-| Backend           |      ⏳      |
-| Database          |      ⏳      |
-| CMS / Admin Panel |      ⏳      |
-
-> **Legend:**
-> ✅ Implemented    🟡 Prototype / Visual Only    ⏳ Planned
+- Dilindungi autentikasi berbasis **HttpOnly Session Cookie** (`/admin/login`).
+- **Dashboard (`/admin`)**: Ringkasan statistik produk, pesanan, pelanggan, dan status pembayaran.
+- **Products (`/admin/products`)**: Tambah, edit, hapus produk, atur harga/stok/status, dan upload foto produk langsung ke Supabase Storage (`product-images`).
+- **Customization (`/admin/customization`)**: Kelola opsi warna benang (beserta referensi gambar di bucket `color-references`), slot kustomisasi produk, dan harga addon Photo Frame.
+- **Orders (`/admin/orders`)**: Lihat detail pesanan, foto frame pelanggan, bukti transfer QRIS, serta perbarui status pembayaran & status pengerjaan pesanan.
+- **Users (`/admin/users`)**: Manajemen daftar pelanggan.
+- **Promotions (`/admin/promotions`)**: Kelola konten banner promo homepage.
 
 ---
 
 ## 🛠️ Tech Stack
 
-### Frontend
-
-- **HTML5** — Struktur halaman dan semantic markup.
-- **CSS3** — Styling, layout, responsive design, dan visual system.
-- **JavaScript (Vanilla)** — Interaksi, filtering, dynamic product detail, dan navigasi.
-
-### Typography
-
-- **Plus Jakarta Sans** — Primary typeface.
-- **DM Mono** — Supporting / utility typeface.
-
-### Deployment
-
-- **GitHub Pages** — Hosting untuk prototype storefront.
-
-Tidak menggunakan framework frontend, package manager, maupun backend sehingga project dapat dijalankan secara langsung melalui browser atau local development server.
+- **Framework:** Next.js `16.4.6` (App Router, Turbopack, Server Actions)
+- **UI Library:** React `19.3.0`, TypeScript `^5`, Tailwind CSS `4.3.3`
+- **Database & Storage:** Supabase (`@supabase/supabase-js`, `@supabase/ssr`)
+  - Storage buckets: `product-images` (public), `color-references` (public), `customer-uploads` (private)
+- **Hosting:** Vercel
+- **Linting:** ESLint `^9` (`eslint-config-next`)
 
 ---
 
-## 📁 Project Structure
+## 📁 Struktur Proyek
 
 ```text
 Bagie-Bags/
-│
-├── index.html
-├── products.html
-├── product-detail.html
-├── AboutUs.html
-├── keranjang.html
-├── user.html
-│
-├── assets/
-│   ├── css/
-│   │   └── style.css
-│   │
-│   ├── js/
-│   │   └── script.js
-│   │
-│   ├── logo/
-│   │
-│   ├── icons/
-│   │
-│   ├── images/
-│   │
-│   └── products/
-│
-└── README.md
+├── public/
+│   └── assets/
+│       ├── icons/              # Ikon WhatsApp, user, cart
+│       ├── images/             # QRIS.png, bloomie.png, tim_bagiee.jpeg
+│       ├── logo/               # Logo & favicon Bagiee Bags
+│       └── products/           # Aset foto produk bawaan
+├── src/
+│   ├── app/
+│   │   ├── (storefront)/       # Home, /about, /products, /products/[slug], /cart, /checkout, /account
+│   │   └── admin/              # /admin/login & panel (/admin, /products, /customization, /orders, /users, /promotions)
+│   ├── components/
+│   │   ├── account/            # Tampilan akun pelanggan
+│   │   ├── admin/              # Komponen dashboard & CRUD admin
+│   │   ├── cart/               # Keranjang & pelacakan pesanan
+│   │   ├── checkout/           # Checkout self-pickup & upload bukti QRIS
+│   │   ├── home/               # Hero, Intro, ProductPreview, PromoBanner, FaqWhatsApp
+│   │   ├── layout/             # Header & Footer (sosial media)
+│   │   ├── orders/             # Modal detail & timeline pesanan
+│   │   ├── product-detail/     # Konfigurator warna, galeri, & photo frame
+│   │   ├── products/           # Katalog & kartu produk
+│   │   └── ui/                 # Button, Typography, Price, EmptyState, dll.
+│   ├── lib/
+│   │   ├── auth/               # Session admin
+│   │   ├── cart/               # Store keranjang
+│   │   ├── data/               # Data provinsi & fallback mock
+│   │   ├── images/             # Helper kompresi & persiapan gambar
+│   │   ├── services/           # Integrasi Supabase (catalog, orders, admin-data)
+│   │   ├── supabase/           # Client, server, admin client & konfigurasi
+│   │   └── validation/         # Validasi checkout & kustomisasi
+│   └── types/                  # Definisi tipe TypeScript
+├── supabase/
+│   └── schema.sql              # Skema PostgreSQL & RLS Supabase
+├── .env.example                # Template environment variables
+├── next.config.ts
+└── package.json
 ```
 
 ---
 
-## 💻 Getting Started
-
-### 1. Clone Repository
-
-```bash
-git clone https://github.com/rakasyaa/Bagie-Bags.git
-```
-
-### 2. Masuk ke Project
-
-```bash
-cd Bagie-Bags
-```
-
-### 3. Jalankan Project
-
-Karena project menggunakan HTML, CSS, dan JavaScript vanilla, tidak diperlukan instalasi dependency.
-
-Project dapat dijalankan menggunakan:
-
-- **VS Code + Live Server**
-- Local development server
-- Browser secara langsung dengan membuka `index.html`
-
-Untuk pengalaman development yang lebih baik, penggunaan **Live Server** disarankan agar path dan navigasi antar halaman berjalan secara konsisten.
-
----
-
-## 🌐 Deployment
-
-Prototype ini telah di-deploy menggunakan **GitHub Pages**.
-
-### Live Demo
-
-**https://rakasyaa.github.io/Bagie-Bags/**
-
-### GitHub Repository
-
-**https://github.com/rakasyaa/Bagie-Bags**
-
-Untuk melakukan deployment ulang:
-
-1. Push seluruh perubahan ke repository GitHub.
-2. Buka repository pada GitHub.
-3. Masuk ke **Settings**.
-4. Pilih **Pages**.
-5. Pada bagian **Build and deployment**, pilih **Deploy from a branch**.
-6. Pilih branch utama, misalnya `main`.
-7. Pilih folder `/(root)`.
-8. Klik **Save**.
-9. Tunggu proses deployment GitHub Pages selesai.
-
----
-
-## 🔮 Future Development
-
-Prototype ini dapat dikembangkan lebih lanjut menjadi storefront e-commerce dengan beberapa pengembangan berikut:
-
-### Shopping Experience
-
-- Menyimpan cart menggunakan `localStorage`.
-- Menambahkan quantity control.
-- Menambahkan wishlist.
-- Menambahkan checkout flow.
-- Menambahkan form alamat pengiriman.
-- Menambahkan pilihan metode pembayaran.
-
-### User Account
-
-- Registrasi dan login pengguna.
-- Profile management.
-- Order history.
-- Saved addresses.
-- Wishlist.
-
-### Backend & Data
-
-- REST API / backend service.
-- Database produk.
-- Database pengguna.
-- Database transaksi.
-- Dynamic inventory.
-- Product management.
-
-### E-Commerce Management
-
-- Admin dashboard.
-- Product CRUD.
-- Stock management.
-- Order management.
-- Customer management.
-- Sales reporting.
-
-### Content Management
-
-- CMS untuk produk dan artikel.
-- Dynamic product categories.
-- Promotional banners.
-- Campaign / seasonal collections.
-
----
-
-## 📌 Project Status
-
-**Current Status: Prototype / Frontend Development**
-
-Bagiee Bags saat ini difokuskan pada pengembangan **visual identity, storefront experience, responsive interface, dan product browsing experience**.
-
-Fitur transaksi dan manajemen data belum terhubung dengan backend sehingga website belum ditujukan untuk transaksi e-commerce secara nyata.
-
----
-
-## 👤 Project
-
-**Bagiee Bags**
-
-> Everything About Charm.
-
-Designed and developed as a storefront prototype for exploring the digital shopping experience of Bagiee Bags.
-
----
 
 <p align="center">
   © 2026 Bagiee Bags — Everything About Charm.
