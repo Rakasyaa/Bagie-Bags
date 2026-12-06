@@ -21,6 +21,7 @@ import { canPurchase, getAvailability, getMaxQuantity } from "@/lib/catalog";
 import { getAddonPrice } from "@/lib/pricing";
 import { mapDbOrder } from "@/lib/services/admin-data";
 import { getColorOptions, getProductsByIds, getStoreSettings } from "@/lib/services/catalog";
+import { notifyAdminNewOrder } from "@/lib/services/telegram";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseAdminConfigured, SUPABASE_BUCKETS } from "@/lib/supabase/config";
 import { validateConfiguration } from "@/lib/validation/customization";
@@ -274,6 +275,25 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
       persisted: true,
     };
 
+    // Kirim notifikasi Telegram ke admin setelah pesanan & seluruh upload foto selesai.
+    // Kegagalan Telegram dicatat di log server dan tidak membatalkan pesanan.
+    await notifyAdminNewOrder({
+      order,
+      paymentProofPath: proofPath,
+      paymentProofDataUrl: input.paymentProofDataUrl ?? null,
+      framePhotos: orderItemRows
+        .map((row, idx) => ({
+          itemIndex: idx + 1,
+          productName: items[idx].name,
+          quantity: items[idx].quantity,
+          colorsText: items[idx].colors.map((c) => `${c.slot}: ${c.name}`).join(" · "),
+          fileName: items[idx].photoFileName,
+          storagePath: row.photo_storage_path,
+          fallbackDataUrl: rawPhotoDataUrls[idx],
+        }))
+        .filter((f) => Boolean(f.storagePath || f.fallbackDataUrl)),
+    });
+
     return { ok: true, order };
   }
 
@@ -297,6 +317,23 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
     updatedAt: iso,
     persisted: false,
   };
+
+  await notifyAdminNewOrder({
+    order,
+    paymentProofPath: null,
+    paymentProofDataUrl: input.paymentProofDataUrl ?? null,
+    framePhotos: items
+      .map((item, idx) => ({
+        itemIndex: idx + 1,
+        productName: item.name,
+        quantity: item.quantity,
+        colorsText: item.colors.map((c) => `${c.slot}: ${c.name}`).join(" · "),
+        fileName: item.photoFileName,
+        storagePath: null,
+        fallbackDataUrl: rawPhotoDataUrls[idx],
+      }))
+      .filter((f) => Boolean(f.fallbackDataUrl)),
+  });
 
   return { ok: true, order };
 }

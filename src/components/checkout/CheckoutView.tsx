@@ -48,6 +48,7 @@ export function CheckoutView() {
   const { currentUser, hydrated: demoHydrated } = useDemoState();
 
   const proofFileRef = useRef<HTMLInputElement>(null);
+  const submittingRef = useRef(false);
   const [overrides, setOverrides] = useState<Partial<CheckoutFormValues>>({});
   const [errors, setErrors] = useState<CheckoutFieldErrors>({});
   const [paymentProof, setPaymentProof] = useState<UploadedPhoto | null>(null);
@@ -109,6 +110,7 @@ export function CheckoutView() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current) return;
     setServerError(null);
     setItemErrors([]);
 
@@ -125,43 +127,50 @@ export function CheckoutView() {
       return;
     }
 
+    submittingRef.current = true;
     startTransition(async () => {
-      const result = await submitCheckoutAction({
-        contact: form,
-        userId: currentUser?.id ?? null,
-        paymentProofFileName: paymentProof.fileName,
-        paymentProofDataUrl: paymentProof.previewDataUrl,
-        items: items.map((item) => ({
-          productId: item.productId,
-          quantity: item.quantity,
-          colors: item.customization.colors.map((c) => ({ slot: c.slot, optionId: c.optionId })),
-          photoFrame: item.customization.photoFrame.selected,
-          photoFileName: item.customization.photoFrame.photo?.fileName ?? null,
-          photoDataUrl: item.customization.photoFrame.photo?.previewDataUrl ?? null,
-        })),
-      });
+      try {
+        const result = await submitCheckoutAction({
+          contact: form,
+          userId: currentUser?.id ?? null,
+          paymentProofFileName: paymentProof.fileName,
+          paymentProofDataUrl: paymentProof.previewDataUrl,
+          items: items.map((item) => ({
+            productId: item.productId,
+            quantity: item.quantity,
+            colors: item.customization.colors.map((c) => ({ slot: c.slot, optionId: c.optionId })),
+            photoFrame: item.customization.photoFrame.selected,
+            photoFileName: item.customization.photoFrame.photo?.fileName ?? null,
+            photoDataUrl: item.customization.photoFrame.photo?.previewDataUrl ?? null,
+          })),
+        });
 
-      if (!result.ok) {
-        if (result.fieldErrors) setErrors(result.fieldErrors);
-        if (result.itemErrors) setItemErrors(result.itemErrors);
-        setServerError(result.message);
-        return;
+        if (!result.ok) {
+          if (result.fieldErrors) setErrors(result.fieldErrors);
+          if (result.itemErrors) setItemErrors(result.itemErrors);
+          setServerError(result.message);
+          submittingRef.current = false;
+          return;
+        }
+
+        // Gabungkan preview foto lokal dari cart agar bisa dilihat di Order Detail & Admin
+        const enrichedOrder: OrderRecord = {
+          ...result.order,
+          items: result.order.items.map((snap, idx) => ({
+            ...snap,
+            photoPreviewUrl: items[idx]?.customization.photoFrame.photo?.previewDataUrl ?? null,
+          })),
+        };
+
+        if (!result.order.persisted) {
+          demoActions.recordOrder(enrichedOrder);
+        }
+        cartActions.clear();
+        setPlacedOrder(enrichedOrder);
+      } catch {
+        setServerError("Terjadi kesalahan saat mengirim pesanan. Silakan coba lagi.");
+        submittingRef.current = false;
       }
-
-      // Gabungkan preview foto lokal dari cart agar bisa dilihat di Order Detail & Admin (UI preview)
-      const enrichedOrder: OrderRecord = {
-        ...result.order,
-        items: result.order.items.map((snap, idx) => ({
-          ...snap,
-          photoPreviewUrl: items[idx]?.customization.photoFrame.photo?.previewDataUrl ?? null,
-        })),
-      };
-
-      if (!result.order.persisted) {
-        demoActions.recordOrder(enrichedOrder);
-      }
-      cartActions.clear();
-      setPlacedOrder(enrichedOrder);
     });
   }
 
