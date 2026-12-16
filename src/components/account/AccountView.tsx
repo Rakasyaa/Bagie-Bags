@@ -2,8 +2,18 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
-import type { SavedAddress } from "@/types";
+import { useState, useTransition } from "react";
+import type { CustomerProfile, SavedAddress } from "@/types";
+import {
+  changeCustomerPasswordAction,
+  deleteCustomerAddressAction,
+  forgotCustomerPasswordAction,
+  loginCustomerAction,
+  logoutCustomerAction,
+  registerCustomerAction,
+  saveCustomerAddressAction,
+  updateCustomerProfileAction,
+} from "@/app/(storefront)/account/actions";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Badge, Eyebrow } from "@/components/ui/Typography";
 import { useCartCount } from "@/lib/cart/use-cart";
@@ -30,15 +40,34 @@ const EMPTY_ADDRESS: Omit<SavedAddress, "id"> = {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const USERNAME_RE = /^[a-z0-9._]{3,24}$/i;
 
-export function AccountView() {
+export function AccountView({
+  liveMode = false,
+  initialUser = null,
+  initialOrderCount = 0,
+}: {
+  liveMode?: boolean;
+  initialUser?: CustomerProfile | null;
+  initialOrderCount?: number;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next");
   const initialMode: AuthMode =
     searchParams.get("mode") === "register" ? "register" : "login";
 
-  const { currentUser, orders, hydrated } = useDemoState();
+  const demo = useDemoState();
+  const [liveUser, setLiveUser] = useState<CustomerProfile | null>(initialUser);
+  const [prevInitialUser, setPrevInitialUser] = useState<CustomerProfile | null>(initialUser);
+  if (prevInitialUser !== initialUser) {
+    setPrevInitialUser(initialUser);
+    setLiveUser(initialUser);
+  }
+
+  const currentUser = liveMode ? liveUser : demo.currentUser;
+  const hydrated = liveMode || demo.hydrated;
+  const orders = demo.orders;
   const cartCount = useCartCount();
+  const [pending, startTransition] = useTransition();
 
   // Auth states
   const [authMode, setAuthMode] = useState<AuthMode>(initialMode);
@@ -80,13 +109,15 @@ export function AccountView() {
   );
   const [addressError, setAddressError] = useState<string | null>(null);
 
-  function finishAuth(hadCart: boolean) {
+  function finishAuth(hadCart: boolean, refreshOnStay = false) {
     setLoginPassword("");
     setRegPassword("");
     setRegConfirm("");
     if (hadCart) setCartMergedBanner(true);
     if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
       router.push(nextPath);
+    } else if (refreshOnStay) {
+      router.refresh();
     }
   }
 
@@ -102,6 +133,24 @@ export function AccountView() {
       return;
     }
     const hadCart = cartCount > 0;
+
+    if (liveMode) {
+      startTransition(async () => {
+        const res = await loginCustomerAction({
+          identifier,
+          password: loginPassword,
+        });
+        if (!res.ok) {
+          setAuthNotice({ type: "error", text: res.error });
+          return;
+        }
+        demoActions.logout();
+        setLiveUser(res.user);
+        finishAuth(hadCart, true);
+      });
+      return;
+    }
+
     const res = demoActions.login(identifier);
     if (!res.ok) {
       setAuthNotice({ type: "error", text: res.error });
@@ -138,6 +187,26 @@ export function AccountView() {
     }
 
     const hadCart = cartCount > 0;
+
+    if (liveMode) {
+      startTransition(async () => {
+        const res = await registerCustomerAction({
+          fullName: regName,
+          username: regUsername,
+          email: regEmail,
+          password: regPassword,
+        });
+        if (!res.ok) {
+          setAuthNotice({ type: "error", text: res.error });
+          return;
+        }
+        demoActions.logout();
+        setLiveUser(res.user);
+        finishAuth(hadCart, true);
+      });
+      return;
+    }
+
     const res = demoActions.register({
       fullName: regName,
       username: regUsername,
@@ -155,6 +224,17 @@ export function AccountView() {
     setAuthNotice(null);
     if (!EMAIL_RE.test(forgotEmail.trim())) {
       setAuthNotice({ type: "error", text: "Masukkan alamat email yang valid." });
+      return;
+    }
+    if (liveMode) {
+      startTransition(async () => {
+        const res = await forgotCustomerPasswordAction(forgotEmail);
+        if (!res.ok) {
+          setAuthNotice({ type: "error", text: res.error });
+          return;
+        }
+        setAuthNotice({ type: "success", text: res.message });
+      });
       return;
     }
     setAuthNotice({
@@ -190,6 +270,26 @@ export function AccountView() {
       return;
     }
 
+    if (liveMode) {
+      startTransition(async () => {
+        const res = await updateCustomerProfileAction({
+          fullName: editName.trim(),
+          username: editUsername.trim().toLowerCase(),
+          email: editEmail.trim().toLowerCase(),
+          whatsapp: editWhatsapp.trim(),
+        });
+        if (!res.ok) {
+          setProfileMsg({ type: "error", text: res.error });
+          return;
+        }
+        setLiveUser(res.user);
+        setEditingProfile(false);
+        setProfileMsg({ type: "success", text: "Profil berhasil diperbarui." });
+        router.refresh();
+      });
+      return;
+    }
+
     const res = demoActions.updateProfile(currentUser.id, {
       fullName: editName.trim(),
       username: editUsername.trim().toLowerCase(),
@@ -219,6 +319,23 @@ export function AccountView() {
       setPwMsg({ type: "error", text: "Konfirmasi password baru tidak cocok." });
       return;
     }
+    if (liveMode) {
+      startTransition(async () => {
+        const res = await changeCustomerPasswordAction({
+          oldPassword: oldPw,
+          newPassword: newPw,
+        });
+        if (!res.ok) {
+          setPwMsg({ type: "error", text: res.error });
+          return;
+        }
+        setOldPw("");
+        setNewPw("");
+        setConfirmPw("");
+        setPwMsg({ type: "success", text: "Password berhasil diperbarui." });
+      });
+      return;
+    }
     setOldPw("");
     setNewPw("");
     setConfirmPw("");
@@ -244,7 +361,7 @@ export function AccountView() {
       setAddressError("Lengkapi seluruh field alamat dengan benar (kode pos 5 angka).");
       return;
     }
-    demoActions.saveAddress(currentUser.id, {
+    const cleanAddress = {
       ...addressForm,
       label: addressForm.label.trim(),
       recipientName: addressForm.recipientName.trim(),
@@ -253,7 +370,21 @@ export function AccountView() {
       district: addressForm.district.trim(),
       city: addressForm.city.trim(),
       postalCode: addressForm.postalCode.trim(),
-    });
+    };
+    if (liveMode) {
+      startTransition(async () => {
+        const res = await saveCustomerAddressAction(cleanAddress);
+        if (!res.ok) {
+          setAddressError(res.error);
+          return;
+        }
+        setLiveUser((prev) => (prev ? { ...prev, addresses: res.addresses } : prev));
+        setAddressForm(null);
+        router.refresh();
+      });
+      return;
+    }
+    demoActions.saveAddress(currentUser.id, cleanAddress);
     setAddressForm(null);
   }
 
@@ -267,7 +398,9 @@ export function AccountView() {
 
   // ---------- LOGGED IN VIEW ----------
   if (currentUser) {
-    const myOrderCount = orders.filter((o) => o.userId === currentUser.id).length;
+    const myOrderCount = liveMode
+      ? initialOrderCount
+      : orders.filter((o) => o.userId === currentUser.id).length;
 
     return (
       <section className="bg-ivory px-[5%] pb-24 pt-10">
@@ -338,13 +471,24 @@ export function AccountView() {
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={pending}
                   onClick={() => {
+                    if (liveMode) {
+                      startTransition(async () => {
+                        await logoutCustomerAction();
+                        demoActions.logout();
+                        setLiveUser(null);
+                        setCartMergedBanner(false);
+                        router.refresh();
+                      });
+                      return;
+                    }
                     demoActions.logout();
                     setCartMergedBanner(false);
                   }}
                   className="w-full"
                 >
-                  Logout
+                  {pending ? "Keluar..." : "Logout"}
                 </Button>
               </div>
             </aside>
@@ -419,8 +563,8 @@ export function AccountView() {
                         />
                       </div>
                       <div className="flex gap-2.5 pt-2 sm:col-span-2">
-                        <Button type="submit" size="sm">
-                          Simpan Perubahan
+                        <Button type="submit" size="sm" disabled={pending}>
+                          {pending ? "Menyimpan..." : "Simpan Perubahan"}
                         </Button>
                         <Button
                           type="button"
@@ -608,8 +752,8 @@ export function AccountView() {
                         <p className="text-xs text-brand sm:col-span-2">{addressError}</p>
                       ) : null}
                       <div className="flex gap-2.5 sm:col-span-2">
-                        <Button type="submit" size="sm">
-                          Simpan Alamat
+                        <Button type="submit" size="sm" disabled={pending}>
+                          {pending ? "Menyimpan..." : "Simpan Alamat"}
                         </Button>
                         <Button
                           type="button"
@@ -647,7 +791,22 @@ export function AccountView() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => demoActions.deleteAddress(currentUser.id, addr.id)}
+                                disabled={pending}
+                                onClick={() => {
+                                  if (liveMode) {
+                                    startTransition(async () => {
+                                      const res = await deleteCustomerAddressAction(addr.id);
+                                      if (res.ok) {
+                                        setLiveUser((prev) =>
+                                          prev ? { ...prev, addresses: res.addresses } : prev,
+                                        );
+                                        router.refresh();
+                                      }
+                                    });
+                                    return;
+                                  }
+                                  demoActions.deleteAddress(currentUser.id, addr.id);
+                                }}
                                 className="text-ink-soft hover:text-brand"
                               >
                                 Hapus
@@ -720,8 +879,8 @@ export function AccountView() {
                         {pwMsg.text}
                       </p>
                     ) : null}
-                    <Button type="submit" size="sm">
-                      Perbarui Password
+                    <Button type="submit" size="sm" disabled={pending}>
+                      {pending ? "Memperbarui..." : "Perbarui Password"}
                     </Button>
                   </form>
                 </div>
@@ -828,8 +987,8 @@ export function AccountView() {
                 </p>
               ) : null}
 
-              <Button type="submit" size="lg" arrow="→" className="w-full">
-                Masuk
+              <Button type="submit" size="lg" arrow="→" disabled={pending} className="w-full">
+                {pending ? "Memproses..." : "Masuk"}
               </Button>
             </form>
           ) : null}
@@ -910,8 +1069,8 @@ export function AccountView() {
                 </p>
               ) : null}
 
-              <Button type="submit" size="lg" arrow="→" className="w-full">
-                Buat Akun Customer
+              <Button type="submit" size="lg" arrow="→" disabled={pending} className="w-full">
+                {pending ? "Mendaftarkan akun..." : "Buat Akun Customer"}
               </Button>
             </form>
           ) : null}
@@ -953,8 +1112,8 @@ export function AccountView() {
               ) : null}
 
               <div className="flex flex-col gap-2">
-                <Button type="submit" arrow="→" className="w-full">
-                  Kirim Tautan Reset
+                <Button type="submit" arrow="→" disabled={pending} className="w-full">
+                  {pending ? "Mengirim..." : "Kirim Tautan Reset"}
                 </Button>
                 <Button
                   type="button"

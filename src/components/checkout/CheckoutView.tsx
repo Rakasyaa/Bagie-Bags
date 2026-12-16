@@ -6,6 +6,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import type {
   CheckoutFieldErrors,
   CheckoutFormValues,
+  CustomerProfile,
   OrderRecord,
   PaymentMethod,
   UploadedPhoto,
@@ -43,9 +44,17 @@ const PAYMENT_INSTRUCTIONS: Record<PaymentMethod, { title: string; detail: strin
   },
 };
 
-export function CheckoutView() {
+export function CheckoutView({
+  liveMode = false,
+  initialUser = null,
+}: {
+  liveMode?: boolean;
+  initialUser?: CustomerProfile | null;
+}) {
   const { items, hydrated: cartHydrated, summary } = useCart();
-  const { currentUser, hydrated: demoHydrated } = useDemoState();
+  const demo = useDemoState();
+  const currentUser = liveMode ? initialUser : demo.currentUser;
+  const userReady = liveMode || demo.hydrated;
 
   const proofFileRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
@@ -62,7 +71,7 @@ export function CheckoutView() {
   // Turunkan default dari profil jika customer login (tanpa useEffect)
   const form: CheckoutFormValues = useMemo(() => {
     const def =
-      demoHydrated && currentUser
+      userReady && currentUser
         ? (currentUser.addresses.find((a) => a.isDefault) ?? currentUser.addresses[0])
         : undefined;
     const base: CheckoutFormValues = {
@@ -77,7 +86,7 @@ export function CheckoutView() {
       postalCode: def?.postalCode || "",
     };
     return { ...base, ...overrides };
-  }, [currentUser, demoHydrated, overrides]);
+  }, [currentUser, userReady, overrides]);
 
   function setField<K extends keyof CheckoutFormValues>(key: K, value: CheckoutFormValues[K]) {
     setOverrides((prev) => ({ ...prev, [key]: value }));

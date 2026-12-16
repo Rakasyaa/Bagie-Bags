@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { OrderItemSnapshot, OrderRecord, OrderStatus } from "@/types";
 import { Button } from "@/components/ui/Button";
@@ -39,6 +40,7 @@ export function OrderDetailModal({
   order: OrderRecord;
   onClose: () => void;
 }) {
+  const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploadMsg, setUploadMsg] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -73,6 +75,7 @@ export function OrderDetailModal({
       setUploadMsg(
         "Bukti pembayaran berhasil diunggah ke Supabase Storage! Status pembayaran kini Menunggu Verifikasi Admin.",
       );
+      router.refresh();
       return;
     }
     demoActions.attachPaymentProof(order.id, res.photo.fileName, res.photo.previewDataUrl);

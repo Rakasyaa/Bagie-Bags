@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import type { OrderRecord, OrderStatus } from "@/types";
+import type { CustomerProfile, OrderRecord, OrderStatus } from "@/types";
 import { lookupGuestOrderAction } from "@/app/(storefront)/cart/actions";
 import { OrderDetailModal } from "@/components/orders/OrderDetailModal";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -45,12 +45,25 @@ function matchesOrderFilter(status: OrderStatus, filter: OrderFilter): boolean {
   return status === filter;
 }
 
-export function CartAndOrdersView({ liveMode = false }: { liveMode?: boolean }) {
+export function CartAndOrdersView({
+  liveMode = false,
+  liveAuth = false,
+  initialUser = null,
+  initialOrders = [],
+}: {
+  liveMode?: boolean;
+  liveAuth?: boolean;
+  initialUser?: CustomerProfile | null;
+  initialOrders?: OrderRecord[];
+}) {
   const searchParams = useSearchParams();
   const initialTab: MainTab = searchParams.get("tab") === "orders" ? "orders" : "cart";
 
   const { items, hydrated: cartHydrated, summary } = useCart();
-  const { orders, currentUser, hydrated: demoHydrated } = useDemoState();
+  const demo = useDemoState();
+  const currentUser = liveAuth ? initialUser : demo.currentUser;
+  const ordersReady = liveAuth || demo.hydrated;
+  const orders = liveAuth ? initialOrders : demo.orders;
 
   const [tab, setTab] = useState<MainTab>(initialTab);
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
@@ -65,12 +78,14 @@ export function CartAndOrdersView({ liveMode = false }: { liveMode?: boolean }) 
   const [guestFoundLive, setGuestFoundLive] = useState<OrderRecord | null>(null);
   const [lookupPending, startLookup] = useTransition();
 
-  const userOrders = useMemo(() => {
+  const allUserOrders = useMemo(() => {
     if (!currentUser) return [];
-    return orders
-      .filter((o) => o.userId === currentUser.id)
-      .filter((o) => matchesOrderFilter(o.status, orderFilter));
-  }, [currentUser, orders, orderFilter]);
+    return liveAuth ? orders : orders.filter((o) => o.userId === currentUser.id);
+  }, [currentUser, liveAuth, orders]);
+
+  const userOrders = useMemo(() => {
+    return allUserOrders.filter((o) => matchesOrderFilter(o.status, orderFilter));
+  }, [allUserOrders, orderFilter]);
 
   const guestFoundOrder = useMemo(() => {
     if (liveMode) return guestFoundLive;
@@ -182,7 +197,7 @@ export function CartAndOrdersView({ liveMode = false }: { liveMode?: boolean }) 
                   tab === "orders" ? "bg-blush text-ink" : "bg-blush-soft text-ink",
                 )}
               >
-                {orders.filter((o) => o.userId === currentUser.id).length}
+                {allUserOrders.length}
               </span>
             ) : null}
           </button>
@@ -355,7 +370,7 @@ export function CartAndOrdersView({ liveMode = false }: { liveMode?: boolean }) 
 
         {/* TAB B: MY ORDERS / GUEST LOOKUP */}
         {tab === "orders" ? (
-          !demoHydrated ? (
+          !ordersReady ? (
             <div className="py-20 text-center font-mono text-xs text-ink-soft">
               Memuat pesanan...
             </div>
@@ -532,12 +547,14 @@ export function CartAndOrdersView({ liveMode = false }: { liveMode?: boolean }) 
                   </div>
                 </form>
 
-                <p className="mt-5 rounded-xl bg-blush-soft px-3.5 py-2.5 text-[11px] text-wine">
-                  <strong>Demo lookup:</strong> Kode <code className="font-mono">BGE-261122-G7R3V</code>{" "}
-                  + verifikasi <code className="font-mono">sinta@guest.demo</code> (atau{" "}
-                  <code className="font-mono">5678</code>). Pesanan baru dari Checkout juga langsung
-                  bisa dilacak di sini!
-                </p>
+                {!liveMode ? (
+                  <p className="mt-5 rounded-xl bg-blush-soft px-3.5 py-2.5 text-[11px] text-wine">
+                    <strong>Demo lookup:</strong> Kode <code className="font-mono">BGE-261122-G7R3V</code>{" "}
+                    + verifikasi <code className="font-mono">sinta@guest.demo</code> (atau{" "}
+                    <code className="font-mono">5678</code>). Pesanan baru dari Checkout juga langsung
+                    bisa dilacak di sini!
+                  </p>
+                ) : null}
               </div>
 
               {guestFoundOrder ? (

@@ -21,6 +21,7 @@ import { canPurchase, getAvailability, getMaxQuantity } from "@/lib/catalog";
 import { getAddonPrice } from "@/lib/pricing";
 import { mapDbOrder } from "@/lib/services/admin-data";
 import { getColorOptions, getProductsByIds, getStoreSettings } from "@/lib/services/catalog";
+import { getCurrentCustomer, isValidUuid } from "@/lib/services/customer-auth";
 import { notifyAdminNewOrder } from "@/lib/services/telegram";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseAdminConfigured, SUPABASE_BUCKETS } from "@/lib/supabase/config";
@@ -166,12 +167,18 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
 
   if (isSupabaseAdminConfigured()) {
     const sb = createSupabaseAdminClient();
+    const authenticatedCustomer = await getCurrentCustomer();
+    const resolvedUserId =
+      authenticatedCustomer && isValidUuid(authenticatedCustomer.id)
+        ? authenticatedCustomer.id
+        : null;
+
     const { data: orderRow, error: orderErr } = await sb
       .from("orders")
       .insert({
         order_code: code,
-        user_id: input.userId ?? null,
-        is_guest: !input.userId,
+        user_id: resolvedUserId,
+        is_guest: !resolvedUserId,
         recipient_name: shipping.recipientName,
         email: shipping.email,
         whatsapp: shipping.whatsapp,
@@ -258,8 +265,8 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
     const order: OrderRecord = {
       id: orderRow.id,
       code,
-      userId: input.userId ?? null,
-      isGuest: !input.userId,
+      userId: resolvedUserId,
+      isGuest: !resolvedUserId,
       status: "pending_payment",
       paymentStatus: proofPath ? "pending_verification" : "unpaid",
       paymentMethod: input.contact.paymentMethod as PaymentMethod,
