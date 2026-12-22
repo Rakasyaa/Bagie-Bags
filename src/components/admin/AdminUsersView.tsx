@@ -7,6 +7,7 @@ import {
   deleteCustomerByAdminAction,
   updateCustomerByAdminAction,
 } from "@/app/admin/(panel)/actions";
+import { AdminSavingToast } from "@/components/admin/AdminSavingToast";
 import { Button } from "@/components/ui/Button";
 import { Badge, Eyebrow } from "@/components/ui/Typography";
 import { formatDateTime, formatRupiah } from "@/lib/format";
@@ -405,13 +406,15 @@ export function AdminUsersView({
               <Button type="button" variant="ghost" size="sm" onClick={() => setModalMode(null)}>
                 Batal
               </Button>
-              <Button type="submit" size="sm">
-                Simpan
+              <Button type="submit" size="sm" disabled={pending}>
+                {pending ? "Menyimpan..." : "Simpan"}
               </Button>
             </div>
           </form>
         </div>
       ) : null}
+
+      <AdminSavingToast pending={pending} pendingLabel="Memperbarui data pelanggan..." />
     </div>
   );
 }

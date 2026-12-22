@@ -77,8 +77,24 @@ export function AdminLoginForm() {
             </p>
           ) : null}
 
-          <Button type="submit" size="lg" disabled={pending} arrow="→" className="w-full">
-            {pending ? "Memverifikasi..." : "Masuk Admin"}
+          <Button
+            type="submit"
+            size="lg"
+            disabled={pending}
+            arrow={pending ? undefined : "→"}
+            className="w-full"
+          >
+            {pending ? (
+              <span className="inline-flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="size-4 rounded-full border-2 border-white/40 border-t-white animate-spin"
+                />
+                Memverifikasi &amp; membuka dashboard...
+              </span>
+            ) : (
+              "Masuk Admin"
+            )}
           </Button>
         </form>
 

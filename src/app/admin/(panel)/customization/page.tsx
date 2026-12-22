@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { AdminCustomizationView } from "@/components/admin/AdminCustomizationView";
+import { AdminCustomizationSkeleton } from "@/components/ui/AdminSkeletons";
 import {
   getColorOptions,
   getOptionSets,
@@ -14,7 +16,7 @@ export const metadata: Metadata = {
   title: "Customization Management",
 };
 
-export default async function AdminCustomizationPage() {
+async function AdminCustomizationContent() {
   const [optionSets, colorOptions, products, settings] = await Promise.all([
     getOptionSets(),
     getColorOptions(undefined, true),
@@ -30,5 +32,13 @@ export default async function AdminCustomizationPage() {
       initialSettings={settings}
       liveMode={isSupabaseAdminConfigured()}
     />
+  );
+}
+
+export default function AdminCustomizationPage() {
+  return (
+    <Suspense fallback={<AdminCustomizationSkeleton />}>
+      <AdminCustomizationContent />
+    </Suspense>
   );
 }

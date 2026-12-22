@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { AdminPromotionsView } from "@/components/admin/AdminPromotionsView";
+import { AdminPromotionsSkeleton } from "@/components/ui/AdminSkeletons";
 import { getAdminPromoCodes } from "@/lib/services/admin-data";
 import { getActivePromotion, getProducts } from "@/lib/services/catalog";
 import { isSupabaseAdminConfigured } from "@/lib/supabase/config";
@@ -10,7 +12,7 @@ export const metadata: Metadata = {
   title: "Promotion Management",
 };
 
-export default async function AdminPromotionsPage() {
+async function AdminPromotionsContent() {
   const [banner, promoCodes, products] = await Promise.all([
     getActivePromotion("home-banner", true),
     getAdminPromoCodes(),
@@ -24,5 +26,13 @@ export default async function AdminPromotionsPage() {
       initialProducts={products}
       liveMode={isSupabaseAdminConfigured()}
     />
+  );
+}
+
+export default function AdminPromotionsPage() {
+  return (
+    <Suspense fallback={<AdminPromotionsSkeleton />}>
+      <AdminPromotionsContent />
+    </Suspense>
   );
 }

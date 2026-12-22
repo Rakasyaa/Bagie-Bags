@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import type { OrderRecord, OrderStatus, PaymentStatus } from "@/types";
 import { updateOrderStatusAction } from "@/app/admin/(panel)/actions";
+import { AdminSavingToast } from "@/components/admin/AdminSavingToast";
 import { Button } from "@/components/ui/Button";
 import { Badge, Eyebrow } from "@/components/ui/Typography";
 import { cn } from "@/lib/cn";
@@ -46,14 +47,29 @@ export function AdminOrdersView({
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  function showToast(type: "success" | "error", text: string) {
+    setToast({ type, text });
+    window.setTimeout(() => {
+      setToast((curr) => (curr?.text === text ? null : curr));
+    }, 2800);
+  }
 
   function handleStatusChange(orderId: string, status: OrderStatus, paymentStatus?: PaymentStatus) {
     if (!liveMode) {
       demoActions.updateOrderStatus(orderId, status, paymentStatus);
+      showToast("success", "Status pesanan diperbarui.");
       return;
     }
+    setToast(null);
     startTransition(async () => {
-      await updateOrderStatusAction(orderId, status, paymentStatus);
+      const res = await updateOrderStatusAction(orderId, status, paymentStatus);
+      if (!res.ok) {
+        showToast("error", res.error);
+        return;
+      }
+      showToast("success", "Status pesanan berhasil disimpan.");
       router.refresh();
     });
   }
@@ -369,6 +385,11 @@ export function AdminOrdersView({
           </div>
         </div>
       ) : null}
+      <AdminSavingToast
+        pending={pending}
+        pendingLabel="Menyimpan status pesanan ke server..."
+        notice={toast}
+      />
     </div>
   );
 }

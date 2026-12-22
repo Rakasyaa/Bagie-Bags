@@ -9,6 +9,7 @@ import {
   savePromoCodeAction,
   savePromotionBannerAction,
 } from "@/app/admin/(panel)/actions";
+import { AdminSavingToast } from "@/components/admin/AdminSavingToast";
 import { Button } from "@/components/ui/Button";
 import { Badge, Eyebrow } from "@/components/ui/Typography";
 import { collectionLabel } from "@/lib/catalog";
@@ -370,9 +371,10 @@ export function AdminPromotionsView({
                         <button
                           key={tag}
                           type="button"
+                          disabled={pending}
                           onClick={() => toggleProductCollection(p.id, tag)}
                           className={cn(
-                            "rounded-full border px-3 py-1 font-mono text-[10px] transition",
+                            "rounded-full border px-3 py-1 font-mono text-[10px] transition disabled:opacity-60",
                             active
                               ? "border-ink bg-ink text-ivory"
                               : "border-rose bg-cream text-ink-soft hover:border-ink hover:text-ink",
@@ -389,6 +391,8 @@ export function AdminPromotionsView({
           </section>
         </>
       )}
+
+      <AdminSavingToast pending={pending} pendingLabel="Menyimpan perubahan promosi..." />
     </div>
   );
 }

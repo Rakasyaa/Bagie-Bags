@@ -17,6 +17,7 @@ import {
   updateProductCustomizationAction,
   uploadAdminImageAction,
 } from "@/app/admin/(panel)/actions";
+import { AdminSavingToast } from "@/components/admin/AdminSavingToast";
 import { Button } from "@/components/ui/Button";
 import { Badge, Eyebrow } from "@/components/ui/Typography";
 import { cn } from "@/lib/cn";
@@ -556,13 +557,18 @@ export function AdminCustomizationView({
                   Batal
                 </Button>
                 <Button type="submit" size="sm" disabled={pending || uploading}>
-                  Simpan
+                  {pending ? "Menyimpan..." : "Simpan"}
                 </Button>
               </div>
             </div>
           </form>
         </div>
       ) : null}
+
+      <AdminSavingToast
+        pending={pending || uploading}
+        pendingLabel={uploading ? "Mengunggah foto referensi warna..." : "Menyimpan pengaturan customization..."}
+      />
     </div>
   );
 }

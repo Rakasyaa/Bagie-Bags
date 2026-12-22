@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { AdminProductsView } from "@/components/admin/AdminProductsView";
+import { AdminProductsSkeleton } from "@/components/ui/AdminSkeletons";
 import { getCategories, getOptionSets, getProducts } from "@/lib/services/catalog";
 import { isSupabaseAdminConfigured } from "@/lib/supabase/config";
 
@@ -9,7 +11,7 @@ export const metadata: Metadata = {
   title: "Product Management",
 };
 
-export default async function AdminProductsPage() {
+async function AdminProductsContent() {
   const [products, categories, optionSets] = await Promise.all([
     getProducts({ includeInactive: true }),
     getCategories(),
@@ -23,5 +25,13 @@ export default async function AdminProductsPage() {
       optionSets={optionSets}
       liveMode={isSupabaseAdminConfigured()}
     />
+  );
+}
+
+export default function AdminProductsPage() {
+  return (
+    <Suspense fallback={<AdminProductsSkeleton />}>
+      <AdminProductsContent />
+    </Suspense>
   );
 }

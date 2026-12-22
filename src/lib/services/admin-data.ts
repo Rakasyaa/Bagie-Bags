@@ -92,23 +92,32 @@ function resolveSignedPath(path: string | null | undefined, signedMap: Map<strin
   return signedMap.get(path) ?? null;
 }
 
-export async function mapDbOrders(rows: DbOrderRow[]): Promise<OrderRecord[]> {
+export async function mapDbOrders(
+  rows: DbOrderRow[],
+  options?: { includeSignedMedia?: boolean },
+): Promise<OrderRecord[]> {
   if (rows.length === 0) return [];
 
-  const pathsToSign: string[] = [];
-  for (const row of rows) {
-    const paymentPath = row.payments?.[0]?.proof_storage_path;
-    if (paymentPath) pathsToSign.push(paymentPath);
-    for (const it of row.order_items ?? []) {
-      if (it.photo_storage_path) pathsToSign.push(it.photo_storage_path);
-    }
-  }
+  const includeSignedMedia = options?.includeSignedMedia ?? true;
+  let signedMap = new Map<string, string>();
 
-  const signedMap = await batchSignCustomerPaths(pathsToSign);
+  if (includeSignedMedia) {
+    const pathsToSign: string[] = [];
+    for (const row of rows) {
+      const paymentPath = row.payments?.[0]?.proof_storage_path;
+      if (paymentPath) pathsToSign.push(paymentPath);
+      for (const it of row.order_items ?? []) {
+        if (it.photo_storage_path) pathsToSign.push(it.photo_storage_path);
+      }
+    }
+    signedMap = await batchSignCustomerPaths(pathsToSign);
+  }
 
   return rows.map((row) => {
     const payment = row.payments?.[0];
-    const proofUrl = resolveSignedPath(payment?.proof_storage_path, signedMap);
+    const proofUrl = includeSignedMedia
+      ? resolveSignedPath(payment?.proof_storage_path, signedMap)
+      : null;
 
     const items: OrderItemSnapshot[] = (row.order_items ?? []).map((it) => {
       const snap = it.customization_snapshot ?? {};
@@ -124,7 +133,9 @@ export async function mapDbOrders(rows: DbOrderRow[]): Promise<OrderRecord[]> {
         colors: Array.isArray(snap.colors) ? snap.colors : [],
         photoFrame: Boolean(snap.photoFrame),
         photoFileName: snap.photoFileName ?? null,
-        photoPreviewUrl: resolveSignedPath(it.photo_storage_path, signedMap),
+        photoPreviewUrl: includeSignedMedia
+          ? resolveSignedPath(it.photo_storage_path, signedMap)
+          : null,
       };
     });
 
@@ -166,7 +177,9 @@ export async function mapDbOrder(row: DbOrderRow): Promise<OrderRecord> {
   return mapped;
 }
 
-export async function getAdminOrders(): Promise<OrderRecord[]> {
+export async function getAdminOrders(options?: {
+  includeSignedMedia?: boolean;
+}): Promise<OrderRecord[]> {
   if (!isSupabaseAdminConfigured()) return mockOrders;
 
   const sb = createSupabaseAdminClient();
@@ -178,7 +191,7 @@ export async function getAdminOrders(): Promise<OrderRecord[]> {
     .order("created_at", { ascending: false });
 
   if (error || !data) return [];
-  return mapDbOrders(data as unknown as DbOrderRow[]);
+  return mapDbOrders(data as unknown as DbOrderRow[], options);
 }
 
 export async function getAdminCustomers(): Promise<CustomerProfile[]> {

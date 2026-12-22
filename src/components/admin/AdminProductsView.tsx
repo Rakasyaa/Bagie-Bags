@@ -18,6 +18,7 @@ import {
   toggleProductStatusAction,
   uploadAdminImageAction,
 } from "@/app/admin/(panel)/actions";
+import { AdminSavingToast } from "@/components/admin/AdminSavingToast";
 import { Button } from "@/components/ui/Button";
 import { ProductImage as ProductThumb } from "@/components/ui/ProductImage";
 import { Badge, Eyebrow } from "@/components/ui/Typography";
@@ -737,6 +738,11 @@ export function AdminProductsView({
           </form>
         </div>
       ) : null}
+
+      <AdminSavingToast
+        pending={saving || uploading}
+        pendingLabel={uploading ? "Mengunggah foto produk..." : "Menyimpan perubahan produk..."}
+      />
     </div>
   );
 }

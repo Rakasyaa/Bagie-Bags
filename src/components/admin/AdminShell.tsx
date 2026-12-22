@@ -4,8 +4,33 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { useFormStatus } from "react-dom";
 import { adminLogoutAction } from "@/app/admin/login/actions";
+import { LinkPendingSpinner } from "@/components/ui/LinkPendingHint";
 import { cn } from "@/lib/cn";
+
+function AdminLogoutButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      className="inline-flex items-center gap-1.5 font-bold text-brand underline-offset-4 hover:underline disabled:opacity-60"
+    >
+      {pending ? (
+        <>
+          <span
+            aria-hidden="true"
+            className="size-2.5 rounded-full border-[1.5px] border-brand border-t-transparent animate-spin"
+          />
+          <span>Keluar...</span>
+        </>
+      ) : (
+        "Logout"
+      )}
+    </button>
+  );
+}
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Dashboard", exact: true },
@@ -80,24 +105,27 @@ export function AdminShell({
           </Link>
 
           <nav className="mt-2 space-y-1 lg:mt-8" aria-label="Navigasi Admin">
-            {ADMIN_NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className={cn(
-                  "flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition",
-                  isActive(item.href, item.exact)
-                    ? "bg-ink text-ivory"
-                    : "text-ink hover:bg-blush-soft",
-                )}
-              >
-                <span>{item.label}</span>
-                {isActive(item.href, item.exact) ? (
-                  <span className="size-1.5 rounded-full bg-blush" />
-                ) : null}
-              </Link>
-            ))}
+            {ADMIN_NAV.map((item) => {
+              const active = isActive(item.href, item.exact);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition",
+                    active ? "bg-ink text-ivory" : "text-ink hover:bg-blush-soft",
+                  )}
+                >
+                  <span>{item.label}</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <LinkPendingSpinner className={active ? "text-blush" : "text-brand"} />
+                    {active ? <span className="size-1.5 rounded-full bg-blush" /> : null}
+                  </span>
+                </Link>
+              );
+            })}
           </nav>
         </div>
 
@@ -105,16 +133,15 @@ export function AdminShell({
           <div className="px-1 text-[11px] text-ink-soft">
             <p className="truncate font-medium text-ink">{adminEmail}</p>
             <div className="mt-2 flex items-center justify-between gap-2">
-              <Link href="/" className="font-bold underline underline-offset-4 hover:text-brand">
-                Lihat Toko ↗
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 font-bold underline underline-offset-4 hover:text-brand"
+              >
+                <span>Lihat Toko ↗</span>
+                <LinkPendingSpinner className="text-brand" />
               </Link>
               <form action={adminLogoutAction}>
-                <button
-                  type="submit"
-                  className="font-bold text-brand hover:underline underline-offset-4"
-                >
-                  Logout
-                </button>
+                <AdminLogoutButton />
               </form>
             </div>
           </div>
