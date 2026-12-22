@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   CheckoutFieldErrors,
   CheckoutFormValues,
@@ -54,16 +54,15 @@ const SUBMIT_STEPS = [
 const NULL_USER_PROMISE: Promise<CustomerProfile | null> = Promise.resolve(null);
 
 function CheckoutAccountBanner({
-  liveMode,
-  userPromise,
-  demoUser,
+  currentUser,
+  loading,
 }: {
-  liveMode: boolean;
-  userPromise: Promise<CustomerProfile | null>;
-  demoUser: CustomerProfile | null;
+  currentUser: CustomerProfile | null;
+  loading: boolean;
 }) {
-  const streamedUser = use(userPromise);
-  const currentUser = liveMode ? streamedUser : demoUser;
+  if (loading) {
+    return <CheckoutAccountBannerFallback />;
+  }
 
   if (!currentUser) {
     return (
@@ -239,16 +238,19 @@ export function CheckoutView({
   useEffect(() => {
     if (!liveMode) return;
     let cancelled = false;
-    userPromise
-      .then((user) => {
+    // Pakai async/await (bukan .then().catch()) karena Promise dari RSC Flight adalah thenable
+    // yang return value .then()-nya bisa undefined.
+    void (async () => {
+      try {
+        const user = await userPromise;
         if (!cancelled) {
           setStreamedUser(user);
           setUserResolved(true);
         }
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) setUserResolved(true);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -545,13 +547,7 @@ export function CheckoutView({
       <section className="bg-ivory px-[5%] pb-24 pt-10">
         <div className="mx-auto max-w-6xl">
           {/* Guest vs Account Bar (streamed non-blocking) */}
-          <Suspense fallback={<CheckoutAccountBannerFallback />}>
-            <CheckoutAccountBanner
-              liveMode={liveMode}
-              userPromise={userPromise}
-              demoUser={demo.currentUser}
-            />
-          </Suspense>
+          <CheckoutAccountBanner currentUser={currentUser} loading={!userReady} />
 
           <form
             onSubmit={handleSubmit}
