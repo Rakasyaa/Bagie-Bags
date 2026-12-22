@@ -1,7 +1,9 @@
 import "server-only";
+import { cookies } from "next/headers";
+import { cache } from "react";
 import type { User } from "@supabase/supabase-js";
 import type { CustomerProfile, OrderRecord, SavedAddress } from "@/types";
-import { mapDbOrder } from "@/lib/services/admin-data";
+import { mapDbOrders } from "@/lib/services/admin-data";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseAdminConfigured, isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -161,11 +163,16 @@ export async function ensureProfileForAuthUser(authUser: User): Promise<Customer
 
 /**
  * Mengambil profil customer yang sedang login berdasarkan sesi Supabase Auth (server-verified).
+ * Di-memoize per-render dengan `React.cache` dan skip cepat bila tidak ada cookie sesi `sb-*`.
  */
-export async function getCurrentCustomer(): Promise<CustomerProfile | null> {
+export const getCurrentCustomer = cache(async (): Promise<CustomerProfile | null> => {
   if (!isCustomerLiveAuthEnabled()) return null;
 
   try {
+    const cookieStore = await cookies();
+    const hasAuthCookie = cookieStore.getAll().some((c) => c.name.startsWith("sb-"));
+    if (!hasAuthCookie) return null;
+
     const sb = await createSupabaseServerClient();
     const {
       data: { user },
@@ -180,7 +187,7 @@ export async function getCurrentCustomer(): Promise<CustomerProfile | null> {
   } catch {
     return null;
   }
-}
+});
 
 export async function getCustomerOrders(userId: string): Promise<OrderRecord[]> {
   if (!isCustomerLiveAuthEnabled() || !isValidUuid(userId)) return [];
@@ -195,9 +202,7 @@ export async function getCustomerOrders(userId: string): Promise<OrderRecord[]> 
     .order("created_at", { ascending: false });
 
   if (error || !data) return [];
-  return Promise.all(
-    (data as unknown as Parameters<typeof mapDbOrder>[0][]).map((row) => mapDbOrder(row)),
-  );
+  return mapDbOrders(data as unknown as Parameters<typeof mapDbOrders>[0]);
 }
 
 export async function getCustomerOrderCount(userId: string): Promise<number> {

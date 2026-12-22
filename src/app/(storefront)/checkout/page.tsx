@@ -13,9 +13,12 @@ export const metadata: Metadata = {
   description: "Selesaikan pesanan bag charm handmade Bagiee Bags.",
 };
 
-export default async function CheckoutPage() {
+export default function CheckoutPage() {
   const liveMode = isCustomerLiveAuthEnabled();
-  const initialUser = liveMode ? await getCurrentCustomer() : null;
+  // Stream profil customer tanpa memblokir tampilan form checkout & QRIS
+  const userPromise = liveMode
+    ? getCurrentCustomer().catch(() => null)
+    : Promise.resolve(null);
 
   return (
     <>
@@ -30,8 +33,7 @@ export default async function CheckoutPage() {
           </>
         }
       />
-      <CheckoutView liveMode={liveMode} initialUser={initialUser} />
+      <CheckoutView liveMode={liveMode} userPromise={userPromise} />
     </>
   );
 }
-

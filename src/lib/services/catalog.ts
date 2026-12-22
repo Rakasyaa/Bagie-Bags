@@ -2,8 +2,13 @@
  * Catalog service — satu-satunya pintu akses data katalog.
  *
  * Jika Supabase sudah dikonfigurasi (.env), semua fungsi membaca langsung
- * dari PostgreSQL Supabase. Jika belum, fallback ke mock data.
+ * dari PostgreSQL Supabase. Data publik aktif di-cache menggunakan Next.js
+ * Data Cache (`unstable_cache`) + deduplikasi per-render (`React.cache`)
+ * agar navigasi storefront jauh lebih cepat, dan langsung di-invalidate
+ * lewat `updateTag` saat Admin mengubah data.
  */
+import { unstable_cache } from "next/cache";
+import { cache } from "react";
 import type {
   Category,
   CollectionTag,
@@ -24,7 +29,20 @@ import { mockProducts } from "@/lib/data/mock/products";
 import { mockHomePreview, mockPromotions, mockStoreSettings } from "@/lib/data/mock/content";
 import { isSupabaseAdminConfigured, isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
+
+export const CATALOG_CACHE_TAGS = {
+  all: "catalog",
+  products: "catalog-products",
+  categories: "catalog-categories",
+  colors: "catalog-colors",
+  promotions: "catalog-promotions",
+  settings: "catalog-settings",
+  product: (slug: string) => `catalog-product:${slug}`,
+} as const;
+
+const CATALOG_REVALIDATE_SECONDS = 60;
+const STATIC_CATALOG_REVALIDATE_SECONDS = 120;
 
 interface DbProductImage {
   id: string;
@@ -122,16 +140,46 @@ function mapDbProduct(row: DbProductRow): Product {
   };
 }
 
-async function getReadClient(includeInactive = false) {
+function getReadClient(includeInactive = false) {
   if (includeInactive && isSupabaseAdminConfigured()) {
     return createSupabaseAdminClient();
   }
-  return createSupabaseServerClient();
+  return createSupabasePublicClient();
 }
 
 const byImageOrder = (p: Product): Product => ({
   ...p,
   images: [...p.images].sort((a, b) => a.sortOrder - b.sortOrder),
+});
+
+const PRODUCT_SELECT =
+  "id, category_id, slug, name, tagline, description, details, price, compare_at_price, stock, allow_preorder, status, collections, collaboration, is_featured, photo_frame_mode, created_at, product_images(id, url, alt, sort_order), product_customization_options(slot_key, slot_label, slot_hint, option_set_slug, is_required)";
+
+const getCachedActiveProducts = unstable_cache(
+  async (): Promise<Product[]> => {
+    const sb = createSupabasePublicClient();
+    const { data, error } = await sb
+      .from("products")
+      .select(PRODUCT_SELECT)
+      .eq("status", "active")
+      .order("created_at", { ascending: false });
+
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as unknown as DbProductRow[]).map(mapDbProduct);
+  },
+  ["catalog-active-products"],
+  {
+    tags: [CATALOG_CACHE_TAGS.all, CATALOG_CACHE_TAGS.products],
+    revalidate: CATALOG_REVALIDATE_SECONDS,
+  },
+);
+
+const getActiveProductsDeduped = cache(async (): Promise<Product[]> => {
+  try {
+    return await getCachedActiveProducts();
+  } catch {
+    return [];
+  }
 });
 
 export async function getProducts(options?: { includeInactive?: boolean }): Promise<Product[]> {
@@ -142,42 +190,53 @@ export async function getProducts(options?: { includeInactive?: boolean }): Prom
       .map(byImageOrder);
   }
 
-  const sb = await getReadClient(includeInactive);
-  let query = sb
-    .from("products")
-    .select(
-      "id, category_id, slug, name, tagline, description, details, price, compare_at_price, stock, allow_preorder, status, collections, collaboration, is_featured, photo_frame_mode, created_at, product_images(id, url, alt, sort_order), product_customization_options(slot_key, slot_label, slot_hint, option_set_slug, is_required)",
-    )
-    .order("created_at", { ascending: false });
-
   if (!includeInactive) {
-    query = query.eq("status", "active");
+    return getActiveProductsDeduped();
   }
 
-  const { data, error } = await query;
+  const sb = getReadClient(true);
+  const { data, error } = await sb
+    .from("products")
+    .select(PRODUCT_SELECT)
+    .order("created_at", { ascending: false });
+
   if (error || !data) return [];
   return (data as unknown as DbProductRow[]).map(mapDbProduct);
 }
 
-export async function getProductBySlug(slug: string): Promise<Product | null> {
+export const getProductBySlug = cache(async (slug: string): Promise<Product | null> => {
   if (!isSupabaseConfigured()) {
     const product = mockProducts.find((p) => p.slug === slug && p.status === "active");
     return product ? byImageOrder(product) : null;
   }
 
-  const sb = await getReadClient(false);
-  const { data, error } = await sb
-    .from("products")
-    .select(
-      "id, category_id, slug, name, tagline, description, details, price, compare_at_price, stock, allow_preorder, status, collections, collaboration, is_featured, photo_frame_mode, created_at, product_images(id, url, alt, sort_order), product_customization_options(slot_key, slot_label, slot_hint, option_set_slug, is_required)",
-    )
-    .eq("slug", slug)
-    .eq("status", "active")
-    .maybeSingle();
+  const cachedFetch = unstable_cache(
+    async (): Promise<Product | null> => {
+      const sb = createSupabasePublicClient();
+      const { data, error } = await sb
+        .from("products")
+        .select(PRODUCT_SELECT)
+        .eq("slug", slug)
+        .eq("status", "active")
+        .maybeSingle();
 
-  if (error || !data) return null;
-  return mapDbProduct(data as unknown as DbProductRow);
-}
+      if (error) throw new Error(error.message);
+      if (!data) return null;
+      return mapDbProduct(data as unknown as DbProductRow);
+    },
+    ["catalog-product-by-slug", slug],
+    {
+      tags: [CATALOG_CACHE_TAGS.all, CATALOG_CACHE_TAGS.products, CATALOG_CACHE_TAGS.product(slug)],
+      revalidate: CATALOG_REVALIDATE_SECONDS,
+    },
+  );
+
+  try {
+    return await cachedFetch();
+  } catch {
+    return null;
+  }
+});
 
 export async function getProductsByIds(ids: string[]): Promise<Product[]> {
   if (ids.length === 0) return [];
@@ -185,12 +244,10 @@ export async function getProductsByIds(ids: string[]): Promise<Product[]> {
     return mockProducts.filter((p) => ids.includes(p.id) && p.status === "active");
   }
 
-  const sb = await getReadClient(true);
+  const sb = getReadClient(true);
   const { data, error } = await sb
     .from("products")
-    .select(
-      "id, category_id, slug, name, tagline, description, details, price, compare_at_price, stock, allow_preorder, status, collections, collaboration, is_featured, photo_frame_mode, created_at, product_images(id, url, alt, sort_order), product_customization_options(slot_key, slot_label, slot_hint, option_set_slug, is_required)",
-    )
+    .select(PRODUCT_SELECT)
     .in("id", ids)
     .eq("status", "active");
 
@@ -198,33 +255,48 @@ export async function getProductsByIds(ids: string[]): Promise<Product[]> {
   return (data as unknown as DbProductRow[]).map(mapDbProduct);
 }
 
-export async function getCategories(): Promise<Category[]> {
+const getCachedCategories = unstable_cache(
+  async (): Promise<Category[]> => {
+    const sb = createSupabasePublicClient();
+    const { data, error } = await sb
+      .from("categories")
+      .select("id, slug, name, description, sort_order")
+      .order("sort_order", { ascending: true });
+
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((c) => ({
+      id: c.id,
+      slug: c.slug,
+      name: c.name,
+      description: c.description ?? "",
+      sortOrder: c.sort_order,
+    }));
+  },
+  ["catalog-categories"],
+  {
+    tags: [CATALOG_CACHE_TAGS.all, CATALOG_CACHE_TAGS.categories],
+    revalidate: STATIC_CATALOG_REVALIDATE_SECONDS,
+  },
+);
+
+export const getCategories = cache(async (): Promise<Category[]> => {
   if (!isSupabaseConfigured()) {
     return [...mockCategories].sort((a, b) => a.sortOrder - b.sortOrder);
   }
 
-  const sb = await getReadClient(false);
-  const { data, error } = await sb
-    .from("categories")
-    .select("id, slug, name, description, sort_order")
-    .order("sort_order", { ascending: true });
-
-  if (error || !data) return [];
-  return data.map((c) => ({
-    id: c.id,
-    slug: c.slug,
-    name: c.name,
-    description: c.description ?? "",
-    sortOrder: c.sort_order,
-  }));
-}
+  try {
+    return await getCachedCategories();
+  } catch {
+    return [];
+  }
+});
 
 export async function getOptionSets(): Promise<CustomizationOptionSet[]> {
   if (!isSupabaseConfigured()) {
     return mockOptionSets;
   }
 
-  const sb = await getReadClient(true);
+  const sb = getReadClient(true);
   const { data, error } = await sb
     .from("customization_options")
     .select("set_slug, set_name");
@@ -263,6 +335,48 @@ export async function getOptionSets(): Promise<CustomizationOptionSet[]> {
   return Array.from(map.values());
 }
 
+const getCachedActiveColorsByKey = cache(async (cacheKey: string): Promise<ColorOption[]> => {
+  const setIds = cacheKey === "all" ? undefined : cacheKey.split(",");
+  const cachedFetch = unstable_cache(
+    async (): Promise<ColorOption[]> => {
+      const sb = createSupabasePublicClient();
+      let query = sb
+        .from("customization_options")
+        .select("id, set_slug, name, hex, image_url, is_active, sort_order")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true });
+
+      if (setIds && setIds.length > 0) {
+        query = query.in("set_slug", setIds);
+      }
+
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+
+      return (data ?? []).map((o) => ({
+        id: o.id,
+        setId: o.set_slug,
+        name: o.name,
+        hex: o.hex,
+        imageUrl: o.image_url,
+        isActive: o.is_active,
+        sortOrder: o.sort_order,
+      }));
+    },
+    ["catalog-colors", cacheKey],
+    {
+      tags: [CATALOG_CACHE_TAGS.all, CATALOG_CACHE_TAGS.colors],
+      revalidate: STATIC_CATALOG_REVALIDATE_SECONDS,
+    },
+  );
+
+  try {
+    return await cachedFetch();
+  } catch {
+    return [];
+  }
+});
+
 /** Opsi warna aktif (atau semua jika includeInactive) untuk option set tertentu. */
 export async function getColorOptions(
   setIds?: string[],
@@ -274,15 +388,17 @@ export async function getColorOptions(
       .sort((a, b) => a.sortOrder - b.sortOrder);
   }
 
-  const sb = await getReadClient(includeInactive);
+  if (!includeInactive) {
+    const normalized = setIds && setIds.length > 0 ? [...new Set(setIds)].sort().join(",") : "all";
+    return getCachedActiveColorsByKey(normalized);
+  }
+
+  const sb = getReadClient(true);
   let query = sb
     .from("customization_options")
     .select("id, set_slug, name, hex, image_url, is_active, sort_order")
     .order("sort_order", { ascending: true });
 
-  if (!includeInactive) {
-    query = query.eq("is_active", true);
-  }
   if (setIds && setIds.length > 0) {
     query = query.in("set_slug", setIds);
   }
@@ -308,67 +424,104 @@ export async function getColorOptionsForProduct(product: Product): Promise<Color
   return getColorOptions(setIds);
 }
 
-export async function getStoreSettings(): Promise<StoreSettings> {
+const getCachedStoreSettings = unstable_cache(
+  async (): Promise<StoreSettings> => {
+    const sb = createSupabasePublicClient();
+    const { data, error } = await sb
+      .from("promotions")
+      .select("payload")
+      .eq("placement", "store-settings")
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (error) throw new Error(error.message);
+
+    const payload = (data?.payload ?? {}) as { photoFrameAddonPrice?: number };
+    return {
+      ...mockStoreSettings,
+      photoFrameAddonPrice:
+        typeof payload.photoFrameAddonPrice === "number"
+          ? payload.photoFrameAddonPrice
+          : mockStoreSettings.photoFrameAddonPrice,
+    };
+  },
+  ["catalog-store-settings"],
+  {
+    tags: [CATALOG_CACHE_TAGS.all, CATALOG_CACHE_TAGS.settings],
+    revalidate: STATIC_CATALOG_REVALIDATE_SECONDS,
+  },
+);
+
+export const getStoreSettings = cache(async (): Promise<StoreSettings> => {
   if (!isSupabaseConfigured()) {
     return mockStoreSettings;
   }
 
-  const sb = await getReadClient(false);
-  const { data } = await sb
-    .from("promotions")
-    .select("payload")
-    .eq("placement", "store-settings")
-    .eq("is_active", true)
-    .maybeSingle();
-
-  const payload = (data?.payload ?? {}) as { photoFrameAddonPrice?: number };
-  return {
-    ...mockStoreSettings,
-    photoFrameAddonPrice:
-      typeof payload.photoFrameAddonPrice === "number"
-        ? payload.photoFrameAddonPrice
-        : mockStoreSettings.photoFrameAddonPrice,
-  };
-}
+  try {
+    return await getCachedStoreSettings();
+  } catch {
+    return mockStoreSettings;
+  }
+});
 
 export interface HomePreviewEntry extends HomePreviewItem {
   product: Pick<Product, "slug" | "price" | "compareAtPrice"> | null;
 }
 
-export async function getHomePreview(): Promise<HomePreviewEntry[]> {
-  const products = await getProducts();
+const PREVIEW_SLUGS = mockHomePreview
+  .map((item) => item.productSlug)
+  .filter((slug): slug is string => Boolean(slug));
+
+const getCachedHomePreviewPrices = unstable_cache(
+  async (): Promise<Array<Pick<Product, "slug" | "price" | "compareAtPrice">>> => {
+    if (PREVIEW_SLUGS.length === 0) return [];
+    const sb = createSupabasePublicClient();
+    const { data, error } = await sb
+      .from("products")
+      .select("slug, price, compare_at_price")
+      .in("slug", PREVIEW_SLUGS)
+      .eq("status", "active");
+
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((row) => ({
+      slug: row.slug,
+      price: row.price,
+      compareAtPrice: row.compare_at_price,
+    }));
+  },
+  ["catalog-home-preview-prices"],
+  {
+    tags: [CATALOG_CACHE_TAGS.all, CATALOG_CACHE_TAGS.products],
+    revalidate: CATALOG_REVALIDATE_SECONDS,
+  },
+);
+
+export const getHomePreview = cache(async (): Promise<HomePreviewEntry[]> => {
+  let priceList: Array<Pick<Product, "slug" | "price" | "compareAtPrice">> = [];
+
+  if (!isSupabaseConfigured()) {
+    priceList = mockProducts
+      .filter((p) => p.status === "active")
+      .map((p) => ({ slug: p.slug, price: p.price, compareAtPrice: p.compareAtPrice }));
+  } else {
+    try {
+      priceList = await getCachedHomePreviewPrices();
+    } catch {
+      priceList = [];
+    }
+  }
+
+  const bySlug = new Map(priceList.map((p) => [p.slug, p]));
   return mockHomePreview.map((item) => {
-    const product = item.productSlug ? products.find((p) => p.slug === item.productSlug) : null;
+    const product = item.productSlug ? (bySlug.get(item.productSlug) ?? null) : null;
     return {
       ...item,
-      product: product
-        ? { slug: product.slug, price: product.price, compareAtPrice: product.compareAtPrice }
-        : null,
+      product,
     };
   });
-}
+});
 
-export async function getActivePromotion(
-  placement: Promotion["placement"],
-  includeInactive = false,
-): Promise<Promotion | null> {
-  if (!isSupabaseConfigured()) {
-    return mockPromotions.find((p) => p.placement === placement && (includeInactive || p.isActive)) ?? null;
-  }
-
-  const sb = await getReadClient(includeInactive);
-  let query = sb
-    .from("promotions")
-    .select("id, placement, payload, is_active")
-    .eq("placement", placement);
-
-  if (!includeInactive) {
-    query = query.eq("is_active", true);
-  }
-
-  const { data } = await query.maybeSingle();
-  if (!data) return null;
-
+function mapPromotionRow(data: { id: string; payload: unknown; is_active: boolean }): Promotion {
   const p = (data.payload ?? {}) as Partial<Promotion>;
   return {
     id: data.id,
@@ -381,4 +534,58 @@ export async function getActivePromotion(
     decoration: p.decoration ?? "10/31",
     isActive: data.is_active,
   };
+}
+
+const getCachedActivePromotionByPlacement = cache(
+  async (placement: Promotion["placement"]): Promise<Promotion | null> => {
+    const cachedFetch = unstable_cache(
+      async (): Promise<Promotion | null> => {
+        const sb = createSupabasePublicClient();
+        const { data, error } = await sb
+          .from("promotions")
+          .select("id, placement, payload, is_active")
+          .eq("placement", placement)
+          .eq("is_active", true)
+          .maybeSingle();
+
+        if (error) throw new Error(error.message);
+        if (!data) return null;
+        return mapPromotionRow(data);
+      },
+      ["catalog-promotion", placement],
+      {
+        tags: [CATALOG_CACHE_TAGS.all, CATALOG_CACHE_TAGS.promotions],
+        revalidate: STATIC_CATALOG_REVALIDATE_SECONDS,
+      },
+    );
+
+    try {
+      return await cachedFetch();
+    } catch {
+      return null;
+    }
+  },
+);
+
+export async function getActivePromotion(
+  placement: Promotion["placement"],
+  includeInactive = false,
+): Promise<Promotion | null> {
+  if (!isSupabaseConfigured()) {
+    return mockPromotions.find((p) => p.placement === placement && (includeInactive || p.isActive)) ?? null;
+  }
+
+  if (!includeInactive) {
+    return getCachedActivePromotionByPlacement(placement);
+  }
+
+  const sb = getReadClient(true);
+  const { data } = await sb
+    .from("promotions")
+    .select("id, placement, payload, is_active")
+    .eq("placement", placement)
+    .maybeSingle();
+  if (!data) return null;
+
+  return mapPromotionRow(data);
 }

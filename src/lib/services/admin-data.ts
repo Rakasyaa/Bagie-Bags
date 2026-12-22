@@ -58,24 +58,60 @@ interface DbOrderRow {
   payments?: DbPaymentRow[] | null;
 }
 
-async function signCustomerPath(path: string | null): Promise<string | null> {
-  if (!path) return null;
-  if (path.startsWith("http") || path.startsWith("/") || path.startsWith("data:")) return path;
-  const sb = createSupabaseAdminClient();
-  const { data } = await sb.storage
-    .from(SUPABASE_BUCKETS.customerUploads)
-    .createSignedUrl(path, 60 * 60);
-  return data?.signedUrl ?? null;
+function isDirectUrl(path: string): boolean {
+  return path.startsWith("http") || path.startsWith("/") || path.startsWith("data:");
 }
 
-export async function mapDbOrder(row: DbOrderRow): Promise<OrderRecord> {
-  const payment = row.payments?.[0];
-  const proofUrl = await signCustomerPath(payment?.proof_storage_path ?? null);
+async function batchSignCustomerPaths(paths: string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(paths.filter((p) => p && !isDirectUrl(p)))];
+  const map = new Map<string, string>();
+  if (unique.length === 0) return map;
 
-  const items: OrderItemSnapshot[] = await Promise.all(
-    (row.order_items ?? []).map(async (it) => {
+  try {
+    const sb = createSupabaseAdminClient();
+    const { data } = await sb.storage
+      .from(SUPABASE_BUCKETS.customerUploads)
+      .createSignedUrls(unique, 60 * 60);
+
+    for (const item of data ?? []) {
+      const signed = item.signedUrl ?? item.signedURL;
+      if (item.path && signed) {
+        map.set(item.path, signed);
+      }
+    }
+  } catch {
+    // Jika signing batch gagal, kembalikan map kosong agar daftar pesanan tetap tampil
+  }
+
+  return map;
+}
+
+function resolveSignedPath(path: string | null | undefined, signedMap: Map<string, string>): string | null {
+  if (!path) return null;
+  if (isDirectUrl(path)) return path;
+  return signedMap.get(path) ?? null;
+}
+
+export async function mapDbOrders(rows: DbOrderRow[]): Promise<OrderRecord[]> {
+  if (rows.length === 0) return [];
+
+  const pathsToSign: string[] = [];
+  for (const row of rows) {
+    const paymentPath = row.payments?.[0]?.proof_storage_path;
+    if (paymentPath) pathsToSign.push(paymentPath);
+    for (const it of row.order_items ?? []) {
+      if (it.photo_storage_path) pathsToSign.push(it.photo_storage_path);
+    }
+  }
+
+  const signedMap = await batchSignCustomerPaths(pathsToSign);
+
+  return rows.map((row) => {
+    const payment = row.payments?.[0];
+    const proofUrl = resolveSignedPath(payment?.proof_storage_path, signedMap);
+
+    const items: OrderItemSnapshot[] = (row.order_items ?? []).map((it) => {
       const snap = it.customization_snapshot ?? {};
-      const previewUrl = await signCustomerPath(it.photo_storage_path);
       return {
         productId: it.product_id ?? "",
         slug: snap.slug ?? "",
@@ -88,41 +124,46 @@ export async function mapDbOrder(row: DbOrderRow): Promise<OrderRecord> {
         colors: Array.isArray(snap.colors) ? snap.colors : [],
         photoFrame: Boolean(snap.photoFrame),
         photoFileName: snap.photoFileName ?? null,
-        photoPreviewUrl: previewUrl,
+        photoPreviewUrl: resolveSignedPath(it.photo_storage_path, signedMap),
       };
-    }),
-  );
+    });
 
-  const addr = row.shipping_address ?? {};
-  return {
-    id: row.id,
-    code: row.order_code,
-    userId: row.user_id,
-    isGuest: row.is_guest,
-    status: row.status,
-    paymentStatus: payment?.status ?? "unpaid",
-    paymentMethod: (payment?.method as PaymentMethod) || "bank_transfer",
-    paymentProofUrl: proofUrl,
-    paymentProofName: payment?.proof_storage_path?.split("/").pop() ?? null,
-    items,
-    subtotal: row.subtotal,
-    addonTotal: row.addon_total,
-    total: row.total,
-    shipping: {
-      recipientName: row.recipient_name,
-      email: row.email,
-      whatsapp: row.whatsapp,
-      address: addr.address ?? "",
-      district: addr.district ?? "",
-      city: addr.city ?? "",
-      province: addr.province ?? "",
-      postalCode: addr.postalCode ?? "",
-      notes: row.notes ?? "",
-    },
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    persisted: true,
-  };
+    const addr = row.shipping_address ?? {};
+    return {
+      id: row.id,
+      code: row.order_code,
+      userId: row.user_id,
+      isGuest: row.is_guest,
+      status: row.status,
+      paymentStatus: payment?.status ?? "unpaid",
+      paymentMethod: (payment?.method as PaymentMethod) || "bank_transfer",
+      paymentProofUrl: proofUrl,
+      paymentProofName: payment?.proof_storage_path?.split("/").pop() ?? null,
+      items,
+      subtotal: row.subtotal,
+      addonTotal: row.addon_total,
+      total: row.total,
+      shipping: {
+        recipientName: row.recipient_name,
+        email: row.email,
+        whatsapp: row.whatsapp,
+        address: addr.address ?? "",
+        district: addr.district ?? "",
+        city: addr.city ?? "",
+        province: addr.province ?? "",
+        postalCode: addr.postalCode ?? "",
+        notes: row.notes ?? "",
+      },
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      persisted: true,
+    };
+  });
+}
+
+export async function mapDbOrder(row: DbOrderRow): Promise<OrderRecord> {
+  const [mapped] = await mapDbOrders([row]);
+  return mapped;
 }
 
 export async function getAdminOrders(): Promise<OrderRecord[]> {
@@ -137,7 +178,7 @@ export async function getAdminOrders(): Promise<OrderRecord[]> {
     .order("created_at", { ascending: false });
 
   if (error || !data) return [];
-  return Promise.all((data as unknown as DbOrderRow[]).map(mapDbOrder));
+  return mapDbOrders(data as unknown as DbOrderRow[]);
 }
 
 export async function getAdminCustomers(): Promise<CustomerProfile[]> {

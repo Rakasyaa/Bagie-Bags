@@ -42,46 +42,61 @@ export function OrderDetailModal({
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [uploadMsg, setUploadMsg] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [uploadMsg, setUploadMsg] = useState<{ type: "success" | "error"; text: string } | null>(
+    null,
+  );
+  const [uploadingStage, setUploadingStage] = useState<string | null>(null);
+  const uploading = uploadingStage !== null;
 
   const currentIdx = TIMELINE_STEPS.indexOf(order.status);
 
   async function handleProofUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    setUploading(true);
+    setUploadingStage("Menyiapkan gambar bukti bayar...");
     setUploadMsg(null);
-    const res = await preparePhoto(file, {
-      maxBytes: 5 * 1024 * 1024,
-      acceptedTypes: ["image/jpeg", "image/png", "image/webp"],
-    });
-    setUploading(false);
-    if (!res.ok) {
-      setUploadMsg(res.error);
-      return;
-    }
-    if (order.persisted) {
-      const up = await uploadPaymentProofAction(
-        order.id,
-        order.code,
-        res.photo.fileName,
-        res.photo.previewDataUrl,
-      );
-      if (!up.ok) {
-        setUploadMsg(up.error);
+    try {
+      const res = await preparePhoto(file, {
+        maxBytes: 5 * 1024 * 1024,
+        acceptedTypes: ["image/jpeg", "image/png", "image/webp"],
+      });
+      if (!res.ok) {
+        setUploadMsg({ type: "error", text: res.error });
         return;
       }
-      setUploadMsg(
-        "Bukti pembayaran berhasil diunggah ke Supabase Storage! Status pembayaran kini Menunggu Verifikasi Admin.",
-      );
-      router.refresh();
-      return;
+      if (order.persisted) {
+        setUploadingStage("Mengunggah bukti pembayaran ke server...");
+        const up = await uploadPaymentProofAction(
+          order.id,
+          order.code,
+          res.photo.fileName,
+          res.photo.previewDataUrl,
+        );
+        if (!up.ok) {
+          setUploadMsg({ type: "error", text: up.error });
+          return;
+        }
+        setUploadMsg({
+          type: "success",
+          text: "Bukti pembayaran berhasil diterima server! Status pembayaran kini Menunggu Verifikasi Admin.",
+        });
+        router.refresh();
+        return;
+      }
+      demoActions.attachPaymentProof(order.id, res.photo.fileName, res.photo.previewDataUrl);
+      setUploadMsg({
+        type: "success",
+        text: "Bukti pembayaran berhasil diunggah. Status pembayaran kini Menunggu Verifikasi Admin.",
+      });
+    } catch {
+      setUploadMsg({
+        type: "error",
+        text: "Gagal mengunggah bukti pembayaran. Periksa koneksi internetmu lalu coba lagi.",
+      });
+    } finally {
+      setUploadingStage(null);
+      if (fileRef.current) fileRef.current.value = "";
     }
-    demoActions.attachPaymentProof(order.id, res.photo.fileName, res.photo.previewDataUrl);
-    setUploadMsg(
-      "Bukti pembayaran berhasil diunggah. Status pembayaran kini Menunggu Verifikasi Admin.",
-    );
   }
 
   return (
@@ -182,10 +197,45 @@ export function OrderDetailModal({
                 disabled={uploading}
                 onClick={() => fileRef.current?.click()}
               >
-                {uploading ? "Memproses..." : order.paymentProofName ? "Ganti Bukti" : "Unggah Bukti"}
+                {uploading ? (
+                  <span className="inline-flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="size-3 rounded-full border-[1.5px] border-current border-t-transparent animate-spin"
+                    />
+                    Mengunggah...
+                  </span>
+                ) : order.paymentProofName ? (
+                  "Ganti Bukti"
+                ) : (
+                  "Unggah Bukti"
+                )}
               </Button>
             </div>
-            {uploadMsg ? <p className="mt-2 text-[11px] text-wine">{uploadMsg}</p> : null}
+            {uploadingStage ? (
+              <p
+                role="status"
+                className="mt-2.5 flex items-center gap-2 rounded-xl bg-ivory px-3 py-2 text-[11px] font-medium text-ink"
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-3 shrink-0 rounded-full border-[1.5px] border-brand border-t-transparent animate-spin"
+                />
+                <span>{uploadingStage} Mohon jangan tutup jendela ini.</span>
+              </p>
+            ) : null}
+            {uploadMsg ? (
+              <p
+                role="status"
+                className={cn(
+                  "mt-2 text-[11px] font-medium",
+                  uploadMsg.type === "error" ? "text-brand" : "text-wine",
+                )}
+              >
+                {uploadMsg.type === "success" ? "✓ " : ""}
+                {uploadMsg.text}
+              </p>
+            ) : null}
           </div>
         ) : null}
 

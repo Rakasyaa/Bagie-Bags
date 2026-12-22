@@ -134,7 +134,6 @@ Bagie-Bags/
 
 ---
 
-
 <p align="center">
   © 2026 Bagiee Bags — Everything About Charm.
 </p>

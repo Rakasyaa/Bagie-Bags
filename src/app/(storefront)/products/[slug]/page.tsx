@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProductConfigurator } from "@/components/product-detail/ProductConfigurator";
+import { ProductDetailSkeleton } from "@/components/ui/Skeletons";
 import {
   getCategories,
   getColorOptionsForProduct,
@@ -24,36 +25,40 @@ export async function generateMetadata({
   };
 }
 
-export default async function ProductDetailPage({
+async function ProductDetailContent({
   params,
-}: PageProps<"/products/[slug]">) {
+}: {
+  params: Promise<{ slug: string }>;
+}) {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
-  if (!product) notFound();
-
-  const [categories, colorOptions, settings] = await Promise.all([
+  const [product, categories, settings] = await Promise.all([
+    getProductBySlug(slug),
     getCategories(),
-    getColorOptionsForProduct(product),
     getStoreSettings(),
   ]);
 
+  if (!product) notFound();
+
+  const colorOptions = await getColorOptionsForProduct(product);
   const category = categories.find((c) => c.id === product.categoryId);
 
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-6xl px-[5%] py-20 text-center font-mono text-xs text-ink-soft">
-          Memuat detail produk...
-        </div>
-      }
-    >
-      <ProductConfigurator
-        initialProduct={product}
-        category={category}
-        initialColorOptions={colorOptions}
-        initialSettings={settings}
-        liveMode={isSupabaseConfigured()}
-      />
+    <ProductConfigurator
+      initialProduct={product}
+      category={category}
+      initialColorOptions={colorOptions}
+      initialSettings={settings}
+      liveMode={isSupabaseConfigured()}
+    />
+  );
+}
+
+export default function ProductDetailPage({
+  params,
+}: PageProps<"/products/[slug]">) {
+  return (
+    <Suspense fallback={<ProductDetailSkeleton />}>
+      <ProductDetailContent params={params} />
     </Suspense>
   );
 }

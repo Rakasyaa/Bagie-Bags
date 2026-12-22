@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import type {
   ColorOption,
   ColorSlotConfig,
@@ -13,6 +13,7 @@ import type {
   Promotion,
 } from "@/types";
 import { getAdminSession } from "@/lib/auth/admin-session";
+import { CATALOG_CACHE_TAGS } from "@/lib/services/catalog";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseAdminConfigured, SUPABASE_BUCKETS } from "@/lib/supabase/config";
 
@@ -29,7 +30,13 @@ async function requireAdmin(): Promise<ActionResult | null> {
   return null;
 }
 
-function revalidateStorefront(slug?: string) {
+function revalidateStorefront(slug?: string, tags: string[] = [CATALOG_CACHE_TAGS.all]) {
+  for (const tag of tags) {
+    updateTag(tag);
+  }
+  if (slug) {
+    updateTag(CATALOG_CACHE_TAGS.product(slug));
+  }
   revalidatePath("/");
   revalidatePath("/products");
   if (slug) revalidatePath(`/products/${slug}`);

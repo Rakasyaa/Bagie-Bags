@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import type { CustomerProfile, OrderRecord } from "@/types";
 import { CartAndOrdersView } from "@/components/cart/CartAndOrdersView";
 import { PageHero } from "@/components/ui/PageHero";
+import { CartPageSkeleton } from "@/components/ui/Skeletons";
 import {
   getCurrentCustomer,
   getCustomerOrders,
@@ -16,11 +18,27 @@ export const metadata: Metadata = {
   description: "Kelola keranjang belanja dan pantau status pesanan Bagiee Bags milikmu.",
 };
 
-export default async function CartPage() {
+export interface CartAccountPayload {
+  user: CustomerProfile | null;
+  orders: OrderRecord[];
+}
+
+async function loadCartAccountData(liveAuth: boolean): Promise<CartAccountPayload> {
+  if (!liveAuth) return { user: null, orders: [] };
+  try {
+    const user = await getCurrentCustomer();
+    const orders = user ? await getCustomerOrders(user.id) : [];
+    return { user, orders };
+  } catch {
+    return { user: null, orders: [] };
+  }
+}
+
+export default function CartPage() {
   const liveMode = isSupabaseAdminConfigured();
   const liveAuth = isCustomerLiveAuthEnabled();
-  const initialUser = liveAuth ? await getCurrentCustomer() : null;
-  const initialOrders = initialUser ? await getCustomerOrders(initialUser.id) : [];
+  // Mulai fetch akun & pesanan di server tanpa memblokir tampilan Keranjang Belanja
+  const accountDataPromise = loadCartAccountData(liveAuth);
 
   return (
     <>
@@ -35,18 +53,11 @@ export default async function CartPage() {
           </>
         }
       />
-      <Suspense
-        fallback={
-          <div className="py-20 text-center font-mono text-xs text-ink-soft">
-            Memuat halaman keranjang...
-          </div>
-        }
-      >
+      <Suspense fallback={<CartPageSkeleton />}>
         <CartAndOrdersView
           liveMode={liveMode}
           liveAuth={liveAuth}
-          initialUser={initialUser}
-          initialOrders={initialOrders}
+          accountDataPromise={accountDataPromise}
         />
       </Suspense>
     </>

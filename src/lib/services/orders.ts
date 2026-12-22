@@ -8,6 +8,7 @@
  * `orders`, `order_items`, `payments`, dan foto frame diunggah ke bucket
  * `customer-uploads` (private).
  */
+import { after } from "next/server";
 import type {
   OrderItemSnapshot,
   OrderRecord,
@@ -55,6 +56,23 @@ async function uploadDataUrlToCustomerBucket(
   return storagePath;
 }
 
+function scheduleBackgroundTask(task: () => Promise<unknown>) {
+  try {
+    after(async () => {
+      try {
+        await task();
+      } catch (err) {
+        console.error("[orders] Background task gagal:", err);
+      }
+    });
+  } catch {
+    // Fallback bila dipanggil di luar request context Next.js
+    void task().catch((err) => {
+      console.error("[orders] Background task fallback gagal:", err);
+    });
+  }
+}
+
 export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceOrderResult> {
   const fieldErrors = validateCheckout(input.contact);
   if (Object.keys(fieldErrors).length > 0) {
@@ -72,9 +90,13 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
     return { ok: false, message: "Jumlah item terlalu banyak untuk satu pesanan." };
   }
 
-  const settings = await getStoreSettings();
-  const products = await getProductsByIds(input.items.map((i) => i.productId));
-  const colorOptions = await getColorOptions();
+  const adminConfigured = isSupabaseAdminConfigured();
+  const [settings, products, colorOptions, authenticatedCustomer] = await Promise.all([
+    getStoreSettings(),
+    getProductsByIds(input.items.map((i) => i.productId)),
+    getColorOptions(),
+    adminConfigured ? getCurrentCustomer() : Promise.resolve(null),
+  ]);
 
   const itemErrors: string[] = [];
   const items: OrderItemSnapshot[] = [];
@@ -165,9 +187,8 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
     ? input.paymentProofFileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 60)
     : null;
 
-  if (isSupabaseAdminConfigured()) {
+  if (adminConfigured) {
     const sb = createSupabaseAdminClient();
-    const authenticatedCustomer = await getCurrentCustomer();
     const resolvedUserId =
       authenticatedCustomer && isValidUuid(authenticatedCustomer.id)
         ? authenticatedCustomer.id
@@ -205,59 +226,64 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
       };
     }
 
-    const orderItemRows = await Promise.all(
-      items.map(async (item, idx) => {
-        let photoPath: string | null = null;
-        const dataUrl = rawPhotoDataUrls[idx];
-        if (item.photoFrame && dataUrl) {
-          photoPath = await uploadDataUrlToCustomerBucket(
-            dataUrl,
-            `frames/${code}/${idx + 1}.jpg`,
-          );
-        }
-        return {
-          order_id: orderRow.id,
-          product_id: item.productId,
-          product_name: item.name,
-          base_price: item.basePrice,
-          addon_price: item.addonPrice,
-          quantity: item.quantity,
-          line_total: item.lineTotal,
-          customization_snapshot: {
-            slug: item.slug,
-            image: item.image,
-            colors: item.colors,
-            photoFrame: item.photoFrame,
-            photoFileName: item.photoFileName,
-          },
-          photo_storage_path: photoPath,
-        };
-      }),
-    );
+    // Unggah foto frame & bukti pembayaran secara paralel agar waktu proses jauh lebih cepat
+    const [orderItemRows, proofPath] = await Promise.all([
+      Promise.all(
+        items.map(async (item, idx) => {
+          let photoPath: string | null = null;
+          const dataUrl = rawPhotoDataUrls[idx];
+          if (item.photoFrame && dataUrl) {
+            photoPath = await uploadDataUrlToCustomerBucket(
+              dataUrl,
+              `frames/${code}/${idx + 1}.jpg`,
+            );
+          }
+          return {
+            order_id: orderRow.id,
+            product_id: item.productId,
+            product_name: item.name,
+            base_price: item.basePrice,
+            addon_price: item.addonPrice,
+            quantity: item.quantity,
+            line_total: item.lineTotal,
+            customization_snapshot: {
+              slug: item.slug,
+              image: item.image,
+              colors: item.colors,
+              photoFrame: item.photoFrame,
+              photoFileName: item.photoFileName,
+            },
+            photo_storage_path: photoPath,
+          };
+        }),
+      ),
+      input.paymentProofDataUrl && safeProofName
+        ? uploadDataUrlToCustomerBucket(
+            input.paymentProofDataUrl,
+            `proofs/${code}/${Date.now()}-${safeProofName}`,
+          )
+        : Promise.resolve(null),
+    ]);
 
-    const { error: itemsErr } = await sb.from("order_items").insert(orderItemRows);
+    if (input.paymentProofDataUrl && safeProofName && !proofPath) {
+      await sb.from("orders").delete().eq("id", orderRow.id);
+      return { ok: false, message: "Gagal mengunggah bukti pembayaran ke penyimpanan." };
+    }
+
+    const [{ error: itemsErr }, { error: payErr }] = await Promise.all([
+      sb.from("order_items").insert(orderItemRows),
+      sb.from("payments").insert({
+        order_id: orderRow.id,
+        method: input.contact.paymentMethod,
+        status: proofPath ? "pending_verification" : "unpaid",
+        proof_storage_path: proofPath,
+        amount: total,
+      }),
+    ]);
+
     if (itemsErr) {
       return { ok: false, message: `Gagal menyimpan item pesanan: ${itemsErr.message}` };
     }
-
-    let proofPath: string | null = null;
-    if (input.paymentProofDataUrl && safeProofName) {
-      proofPath = await uploadDataUrlToCustomerBucket(
-        input.paymentProofDataUrl,
-        `proofs/${code}/${Date.now()}-${safeProofName}`,
-      );
-      if (!proofPath) {
-        return { ok: false, message: "Gagal mengunggah bukti pembayaran ke penyimpanan." };
-      }
-    }
-
-    const { error: payErr } = await sb.from("payments").insert({
-      order_id: orderRow.id,
-      method: input.contact.paymentMethod,
-      status: proofPath ? "pending_verification" : "unpaid",
-      proof_storage_path: proofPath,
-      amount: total,
-    });
     if (payErr) {
       return { ok: false, message: `Gagal membuat catatan pembayaran: ${payErr.message}` };
     }
@@ -282,9 +308,9 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
       persisted: true,
     };
 
-    // Kirim notifikasi Telegram ke admin setelah pesanan & seluruh upload foto selesai.
-    // Kegagalan Telegram dicatat di log server dan tidak membatalkan pesanan.
-    await notifyAdminNewOrder({
+    // Jalankan notifikasi Telegram di background (`after`) agar pembeli langsung
+    // mendapat konfirmasi & kode pesanan tanpa menunggu upload ke Telegram API.
+    const telegramPayload = {
       order,
       paymentProofPath: proofPath,
       paymentProofDataUrl: input.paymentProofDataUrl ?? null,
@@ -299,7 +325,8 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
           fallbackDataUrl: rawPhotoDataUrls[idx],
         }))
         .filter((f) => Boolean(f.storagePath || f.fallbackDataUrl)),
-    });
+    };
+    scheduleBackgroundTask(() => notifyAdminNewOrder(telegramPayload));
 
     return { ok: true, order };
   }
@@ -325,7 +352,7 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
     persisted: false,
   };
 
-  await notifyAdminNewOrder({
+  const fallbackTelegramPayload = {
     order,
     paymentProofPath: null,
     paymentProofDataUrl: input.paymentProofDataUrl ?? null,
@@ -340,7 +367,8 @@ export async function createOrderPreview(input: PlaceOrderInput): Promise<PlaceO
         fallbackDataUrl: rawPhotoDataUrls[idx],
       }))
       .filter((f) => Boolean(f.fallbackDataUrl)),
-  });
+  };
+  scheduleBackgroundTask(() => notifyAdminNewOrder(fallbackTelegramPayload));
 
   return { ok: true, order };
 }

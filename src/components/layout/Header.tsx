@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { LinkPendingSpinner } from "@/components/ui/LinkPendingHint";
 import { useCartCount } from "@/lib/cart/use-cart";
 import { cn } from "@/lib/cn";
 
@@ -45,12 +46,13 @@ export function Header() {
               href={item.href}
               aria-current={isActive(pathname, item.href) ? "page" : undefined}
               className={cn(
-                "relative text-sm font-semibold transition-colors hover:text-brand",
+                "relative inline-flex items-center gap-1.5 text-sm font-semibold transition-colors hover:text-brand",
                 "after:absolute after:-bottom-1.5 after:left-0 after:h-0.5 after:w-full after:origin-left after:scale-x-0 after:rounded-full after:bg-brand after:transition-transform",
                 isActive(pathname, item.href) && "text-brand after:scale-x-100",
               )}
             >
-              {item.label}
+              <span>{item.label}</span>
+              <LinkPendingSpinner className="text-brand" />
             </Link>
           ))}
         </nav>
@@ -109,11 +111,12 @@ export function Header() {
               onClick={close}
               aria-current={isActive(pathname, item.href) ? "page" : undefined}
               className={cn(
-                "rounded-xl px-3 py-3 text-sm font-semibold transition hover:bg-blush-soft",
+                "flex items-center justify-between rounded-xl px-3 py-3 text-sm font-semibold transition hover:bg-blush-soft",
                 isActive(pathname, item.href) && "bg-blush-soft text-brand",
               )}
             >
-              {item.label}
+              <span>{item.label}</span>
+              <LinkPendingSpinner className="text-brand" />
             </Link>
           ))}
         </nav>

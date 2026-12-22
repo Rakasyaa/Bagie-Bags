@@ -15,6 +15,7 @@ import {
   updateCustomerProfileAction,
 } from "@/app/(storefront)/account/actions";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { notifyNavigationStart } from "@/components/layout/NavigationProgress";
 import { Badge, Eyebrow } from "@/components/ui/Typography";
 import { useCartCount } from "@/lib/cart/use-cart";
 import { cn } from "@/lib/cn";
@@ -115,6 +116,7 @@ export function AccountView({
     setRegConfirm("");
     if (hadCart) setCartMergedBanner(true);
     if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
+      notifyNavigationStart();
       router.push(nextPath);
     } else if (refreshOnStay) {
       router.refresh();

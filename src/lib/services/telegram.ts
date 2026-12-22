@@ -94,6 +94,13 @@ async function fetchPrivatePhotoBlob(
   storagePath: string | null,
   fallbackDataUrl?: string | null,
 ): Promise<{ blob: Blob; ext: string } | null> {
+  // Jika data URL sudah tersedia di memori (baru saja diunggah saat checkout),
+  // gunakan langsung tanpa mengunduh ulang dari Supabase Storage.
+  if (fallbackDataUrl) {
+    const inMemory = dataUrlToBlob(fallbackDataUrl);
+    if (inMemory) return inMemory;
+  }
+
   if (storagePath && isSupabaseAdminConfigured()) {
     try {
       const sb = createSupabaseAdminClient();
@@ -114,10 +121,6 @@ async function fetchPrivatePhotoBlob(
     } catch (err) {
       console.error("[telegram] Exception saat mengunduh foto dari Supabase:", storagePath, err);
     }
-  }
-
-  if (fallbackDataUrl) {
-    return dataUrlToBlob(fallbackDataUrl);
   }
 
   return null;

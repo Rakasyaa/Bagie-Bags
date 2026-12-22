@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Category, Product } from "@/types";
+import { CardPendingOverlay } from "@/components/ui/LinkPendingHint";
 import { Badge } from "@/components/ui/Typography";
 import { Price } from "@/components/ui/Price";
 import { ProductImage } from "@/components/ui/ProductImage";
@@ -45,6 +46,8 @@ export function ProductCard({
             <Badge tone="blush">Pre-order</Badge>
           ) : null}
         </div>
+
+        <CardPendingOverlay />
 
         {isCustomizable(product) ? (
           <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center justify-between opacity-0 transition-opacity duration-200 group-hover:opacity-100">

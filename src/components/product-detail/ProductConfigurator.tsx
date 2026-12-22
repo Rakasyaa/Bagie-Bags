@@ -15,6 +15,7 @@ import type {
 import { ProductGallery } from "./ProductGallery";
 import { ColorSlotPicker } from "./ColorSlotPicker";
 import { PhotoFrameOption } from "./PhotoFrameOption";
+import { notifyNavigationStart } from "@/components/layout/NavigationProgress";
 import { Button } from "@/components/ui/Button";
 import { Price } from "@/components/ui/Price";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
@@ -170,6 +171,7 @@ export function ProductConfigurator({
 
   function handleBuyNow() {
     if (tryAddToCart()) {
+      notifyNavigationStart();
       router.push("/checkout");
     }
   }

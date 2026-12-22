@@ -1,9 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { getStoreSettings } from "@/lib/services/catalog";
+import { mockStoreSettings } from "@/lib/data/mock/content";
 
-export async function Footer() {
-  const settings = await getStoreSettings();
+export function Footer() {
+  const settings = mockStoreSettings;
 
   return (
     <footer className="bg-ink px-[7%] pb-6 pt-14 text-blush md:px-[5%]">

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { ProductCatalog } from "@/components/products/ProductCatalog";
 import { PageHero } from "@/components/ui/PageHero";
+import { ProductCatalogSkeleton } from "@/components/ui/Skeletons";
 import { getCategories, getProducts } from "@/lib/services/catalog";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -11,9 +13,19 @@ export const metadata: Metadata = {
   description: "Jelajahi seluruh koleksi handmade bag charm Bagiee Bags dan kolaborasi Crafty Crap.",
 };
 
-export default async function ProductsPage() {
+async function ProductsCatalogSection() {
   const [products, categories] = await Promise.all([getProducts(), getCategories()]);
 
+  return (
+    <ProductCatalog
+      initialProducts={products}
+      categories={categories}
+      liveMode={isSupabaseConfigured()}
+    />
+  );
+}
+
+export default function ProductsPage() {
   return (
     <>
       <PageHero
@@ -30,11 +42,9 @@ export default async function ProductsPage() {
           </p>
         }
       />
-      <ProductCatalog
-        initialProducts={products}
-        categories={categories}
-        liveMode={isSupabaseConfigured()}
-      />
+      <Suspense fallback={<ProductCatalogSkeleton />}>
+        <ProductsCatalogSection />
+      </Suspense>
     </>
   );
 }

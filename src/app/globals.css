@@ -26,6 +26,7 @@
   --font-serif: Georgia, "Times New Roman", serif;
 
   --animate-fade-up: fade-up 0.35s ease-out both;
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
 
   @keyframes fade-up {
     from {
@@ -35,6 +36,21 @@
     to {
       opacity: 1;
       transform: translateY(0);
+    }
+  }
+
+  @keyframes shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
+  }
+
+  @keyframes link-hint-in {
+    to {
+      opacity: 1;
     }
   }
 }
